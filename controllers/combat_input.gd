@@ -33,6 +33,22 @@ func assign(devices: Array[int], local: bool) -> void:
 			pads[1] = devices[1]
 
 
+# A single pad moves from P1 to P2 in versus. Keep each device's held
+# actions with that device; do not replay taps or retain removed devices.
+func switch_mode(devices: Array[int], local: bool) -> void:
+	var keys := _keys.duplicate()
+	var previous := pads.duplicate()
+	var buttons := _buttons.duplicate(true)
+	var sticks := _sticks.duplicate()
+	assign(devices, local)
+	_keys = keys
+	for slot in 2:
+		var old := previous.find(pads[slot])
+		if pads[slot] >= 0 and old >= 0:
+			_buttons[slot] = buttons[old]
+			_sticks[slot] = sticks[old]
+
+
 # Rematches discard single taps, not held controls or device ownership.
 func clear_taps() -> void:
 	_key_trigger.fill(0)

@@ -4,6 +4,7 @@ extends RefCounted
 ## top-left of their rotated footprint. Payloads inherit the parent orientation.
 
 const VERSION := 1
+const ID_LIMIT := 100000000
 const PRESETS := {"flipper": "Kickstand", "wedge": "Slipstream", "saw": "Split Shift"}
 var display_name := "New build"
 var division := "lightweight"
@@ -39,8 +40,16 @@ static func starter(kind: String = "flipper", division_id: String = "lightweight
 
 
 func place(definition: String, cell: Vector2i, turns: int = 0, group: int = 1) -> String:
-	var id := "p%d" % _next_id
-	_next_id += 1
+	var number := _next_id
+	if _next_id < ID_LIMIT:
+		_next_id += 1
+	else:
+		# At the serialization limit, reuse a vacant number without
+		# renumbering existing parts or invalidating socket references.
+		number = 1
+		while not part("p%d" % number).is_empty():
+			number += 1
+	var id := "p%d" % number
 	parts.append({"id": id, "definition": definition, "x": cell.x, "y": cell.y,
 		"turns": turns, "parent": "", "socket": "", "group": group})
 	return id
@@ -111,7 +120,7 @@ static func from_dict(data: Variant) -> RobotBlueprint:
 	if not data.get("display_name") is String or data.display_name.strip_edges().is_empty() \
 			or data.display_name.length() > 28 or not data.get("division") is String \
 			or not PartCatalog.CAPS_KG.has(data.division) or not data.get("parts") is Array \
-			or data.parts.size() > 128 or not _integer(data.get("next_id"), 1, 100000000):
+			or data.parts.size() > 128 or not _integer(data.get("next_id"), 1, ID_LIMIT):
 		return null
 	var draft := RobotBlueprint.new()
 	draft.display_name = data.display_name

@@ -54,3 +54,12 @@ machine paths outside the repository. See the [roadmap](../ROADMAP.md) for accep
   with Xvfb and inspected the twin saws hitting a battery, the heat cone, and a 2–1 verdict.
   The implementation run also covered 1280×720 and 960×720. Audio used a dummy driver.
   Physical sound quality and controller hardware remain unverified.
+- Independent QA found seven defects. Added the reproductions to `tests/build_qa.gd` and fixed them:
+  - Require contact and active pushing to score pins. Braking short of a rival no longer earns control.
+  - Validate the real arm stroke for every mounted payload, including flame nozzles.
+  - Keep held inputs with their source device across mode changes. Drop queued taps.
+  - Wrap long weapon readouts between tools. Compute reload seconds from the damaged flipper's output.
+  - Ignore repeated exit input from a departing bout. Reuse vacant part IDs at the serialization limit.
+- All seven headless suites passed, including 32 independent and follow-up build checks. A rendered 1024×768
+  run also passed. Inspected the rewired arm and front/rear flame jets with both readouts visible.
+  Audio playback was observed through the dummy driver, not evaluated by ear.

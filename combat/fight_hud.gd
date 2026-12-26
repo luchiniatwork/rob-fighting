@@ -10,6 +10,7 @@ const ROWS := 6
 var _local := false
 var _title: Array[Label] = []
 var _tool: Array[Label] = []
+var _last_tools: Array[String] = ["", ""]
 var _alert: Array[Label] = []
 var _until: Array[float] = [0.0, 0.0]
 var _timer: Label
@@ -51,9 +52,10 @@ func _header(screen: Control) -> void:
 		accent.anchor_right = 0
 		accent.offset_left = 522 if slot else 20
 		accent.offset_right = accent.offset_left + 6
-		_title.append(_line(group, 4, 33, 24, TEAM[slot], side))
-		_tool.append(_line(group, 36, 26, 17, Color.WHITE, side))
-		_alert.append(_line(group, 60, 24, 15, HOT, side))
+		_title.append(_line(group, 1, 29, 22, TEAM[slot], side))
+		_tool.append(_line(group, 29, 40, 15, Color.WHITE, side))
+		_tool[slot].add_theme_constant_override("line_spacing", 0)
+		_alert.append(_line(group, 68, 22, 15, HOT, side))
 		var rail := _panel(group, TEAM[slot], 92, 3)
 		rail.offset_left = 72 if slot else 0
 		rail.offset_right = 0 if slot else -72
@@ -170,11 +172,13 @@ func _status(body: Fighter) -> String:
 		return "WEDGE   /   Passive"
 	if body.spec.weapon == &"flipper":
 		var ramp := body.condition.ramp
-		var ready := "Ready" if body.reloading <= 0 else "%.1f s" % body.reloading
+		var ready := "Ready"
 		if ramp and not ramp.intact():
 			ready = "LOST"
 		elif body.condition.power <= 0.0:
 			ready = "Offline"
+		elif body.reloading > 0.0:
+			ready = "%.1f s" % (body.reloading / body.flipper_strength())
 		labels.append("%d  Flipper  %s" % [ramp.data.group if ramp else 1, ready])
 	for item in body.condition.tools:
 		var part := item.data
@@ -205,13 +209,34 @@ func _status(body: Fighter) -> String:
 	return "  ·  ".join(distinct)
 
 
+func _show_tools(slot: int, status: String) -> void:
+	if status == _last_tools[slot]:
+		return
+	_last_tools[slot] = status
+	var label := _tool[slot]
+	var font := label.get_theme_font("font")
+	var size := label.get_theme_font_size("font_size")
+	var lines := PackedStringArray()
+	var line := ""
+	# Wrap at tool boundaries, never between a trigger and its fuel or speed.
+	for entry in status.split("  ·  "):
+		var joined := entry if line.is_empty() else line + "  ·  " + entry
+		if not line.is_empty() and font.get_string_size(joined, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > label.size.x:
+			lines.append(line)
+			line = entry
+		else:
+			line = joined
+	lines.append(line)
+	label.text = "\n".join(lines)
+
+
 func refresh(seconds: float, fighters: Array[Fighter], counts: Array[float]) -> void:
 	var remaining := ceili(seconds)
 	_timer.text = "%d:%02d" % [remaining / 60, remaining % 60]
 	for slot in 2:
 		var body := fighters[slot]
 		var state := body.condition
-		_tool[slot].text = _status(body)
+		_show_tools(slot, _status(body))
 		_until[slot] -= get_physics_process_delta_time()
 		var status := ""
 		if not state.control:

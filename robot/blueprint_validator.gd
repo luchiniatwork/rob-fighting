@@ -205,16 +205,25 @@ func _check_clearance() -> void:
 	for record in _resolved.values():
 		if record.parent == "":
 			continue
-		var sweep := _bounds(record).grow(-0.001)
+		var sweep := _bounds(record)
 		if record.function == "weapon":
 			var direction: Vector3 = -record.transform.basis.z
 			var edge := absf(direction.dot(PartCatalog.HULL)) / 2.0
 			if direction.dot(record.transform.origin) + record.size.z / 2.0 < edge - 0.001:
 				_fit_errors.append("%s cannot reach past the deck. Move the base toward an edge." % _label(record.id))
-		# Reserve the drop of the arm and blade, not just their parked pose.
-		if record.definition in ["fork", "saw"]:
-			sweep.position.y -= 0.22
-			sweep.size.y += 0.22
+		# A fork moves every payload, including a nozzle. Check each payload
+		# in the arm's frame, not against a fixed vertical allowance.
+		var parent: Dictionary = _resolved[record.parent]
+		var arm: Dictionary = record if record.function == "arm" else parent
+		if arm.function == "arm":
+			var relative: Transform3D = arm.transform.affine_inverse() * record.transform
+			var bounds := AABB(-record.size * 0.5, record.size)
+			for stroke in [0.25, 0.5, 0.75, 1.0]:
+				sweep = sweep.merge(ToolMotion.arm_pose(arm, stroke) * relative * bounds)
+		elif record.weapon == "saw":
+			sweep.position.y -= ToolMotion.SAW_DROP
+			sweep.size.y += ToolMotion.SAW_DROP
+		sweep = sweep.grow(-0.001)
 		for other in _resolved.values():
 			if other.id in [record.id, record.parent] or other.parent == record.id:
 				continue

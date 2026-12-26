@@ -98,6 +98,10 @@ func _notification(what: int) -> void:
 func _input(event: InputEvent) -> void:
 	if not is_node_ready():
 		return
+	if is_queued_for_deletion():
+		# Don't send a second exit to this bout or the newly revealed editor.
+		get_viewport().set_input_as_handled()
+		return
 	controls.handle(event)
 	if not event.is_pressed() or event.is_echo():
 		return
@@ -115,7 +119,7 @@ func _input(event: InputEvent) -> void:
 		restart()
 	elif key == KEY_TAB or button == JOY_BUTTON_BACK:
 		local_versus = not local_versus
-		controls.assign(Input.get_connected_joypads(), local_versus)
+		controls.switch_mode(Input.get_connected_joypads(), local_versus)
 		restart()
 	elif key == KEY_V:
 		camera.reduced_motion = not camera.reduced_motion

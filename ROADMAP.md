@@ -26,11 +26,11 @@ Reject overlapping, overweight, incompatible, and disconnected assemblies withou
 
 ## 3 — Damage, weapons, and judging
 
-- [ ] Resolve directional hits through armor to individual components and their functions.
-- [ ] Implement horizontal and vertical spinners, self-righting, articulated saws, and flame effects.
-- [ ] Support multiple payloads and independent weapon groups, including parent failure.
-- [ ] Add impact sound, sparks, debris, visible breakage, and a damage report.
-- [ ] Show three personal judge ballots, reasons, and a majority decision on timeout.
+- [x] Resolve directional hits through armor to individual components and their functions.
+- [x] Implement horizontal and vertical spinners, self-righting, articulated saws, and flame effects.
+- [x] Support multiple payloads and independent weapon groups, including parent failure.
+- [x] Add impact sound, sparks, debris, visible breakage, and a damage report.
+- [x] Show three personal judge ballots, reasons, and a majority decision on timeout.
 
 **Exit:** Demonstrate a functional loss, a twin-saw arm, a flame attack, a knockout, and both split
 and unanimous decisions. Compare glancing and centered impacts. Verify fast weapons do not skip targets.

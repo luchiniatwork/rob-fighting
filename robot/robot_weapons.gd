@@ -24,16 +24,14 @@ static func advance(body: Fighter, delta: float) -> void:
 			continue
 		if part.function == "arm":
 			item.stroke = move_toward(item.stroke, float(held), delta * 3.2 * power)
-			var pivot: Vector3 = Vector3.BACK * part.size.z * 0.5
-			var turn := Basis(Vector3.RIGHT, -0.39 * item.stroke)
-			item.pose = item.pose * Transform3D(turn, pivot - turn * pivot)
+			item.pose = ToolMotion.arm_pose(part, item.stroke)
 			continue
 		if part.parent != "":
 			var parent := condition.modules[part.parent]
 			item.pose = parent.pose * parent.data.transform.affine_inverse() * part.transform
 			if part.weapon == "saw" and parent.data.function != "arm":
 				item.stroke = move_toward(item.stroke, float(held), delta * 4.0 * power)
-				item.pose.origin.y -= item.stroke * 0.18
+				item.pose.origin.y -= item.stroke * ToolMotion.SAW_DROP
 		if part.weapon == "flame":
 			_fire(item, held, delta)
 		elif ROTOR_SPEED.has(part.weapon):

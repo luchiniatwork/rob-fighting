@@ -43,13 +43,14 @@ func track(fighters: Array[Fighter], delta: float) -> void:
 		var offset := (rival.global_position - driver.global_position).slide(Vector3.UP)
 		var line := offset.normalized()
 		var closing := driver.linear_velocity.dot(line)
-		var pressing := driver.mobile and -driver.global_basis.z.dot(line) * driver.command.throttle > 0.25
-		var close := offset.length() < driver.nose_length + rival.nose_length + 0.28
+		var pressing := driver.mobile and not driver.command.brake \
+			and -driver.global_basis.z.dot(line) * driver.command.throttle > 0.25
+		var contact := driver.touching_rival()
 		_last_hit[slot] += delta
 		_last_attack[slot] += delta
 		if pressing and closing > 0.75:
 			facts.advance_s += delta
-			if close:
+			if contact:
 				_last_attack[slot] = 0.0
 		var forced := rival.linear_velocity.dot(line) > 0.6
 		var pos := rival.global_position.abs()
@@ -61,7 +62,7 @@ func track(fighters: Array[Fighter], delta: float) -> void:
 			_down[slot] += delta
 			if previous < 0.4 and _down[slot] >= 0.4:
 				facts.knockdowns += 1
-		if driver.mobile and (_down[slot] > 0.0 or (close and pressing and (forced or at_wall))):
+		if driver.mobile and (_down[slot] > 0.0 or (contact and pressing and (forced or at_wall))):
 			facts.control_s += delta
 
 

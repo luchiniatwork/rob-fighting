@@ -171,6 +171,14 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	state.apply_force(-steer, offset - right * arm)
 
 
+func touching_rival() -> bool:
+	return _contact_count > 0
+
+
+func flipper_strength() -> float:
+	return condition.power * (condition.ramp.integrity() if condition.ramp else 1.0)
+
+
 func advance_tool(delta: float) -> void:
 	_flip = null
 	_ram_cooldown = maxf(0.0, _ram_cooldown - delta)
@@ -178,7 +186,7 @@ func advance_tool(delta: float) -> void:
 	var ramp := condition.ramp
 	if spec.weapon != &"flipper" or (ramp and not ramp.intact()) or condition.power <= 0.0:
 		return
-	var strength := condition.power * (ramp.integrity() if ramp else 1.0)
+	var strength := flipper_strength()
 	var group: int = ramp.data.group if ramp else 1
 	reloading = maxf(0.0, reloading - delta * strength)
 	if _ramp_shape.disabled and reloading < RELOAD - 0.55:
