@@ -110,7 +110,10 @@ func _lighting() -> void:
 	key.rotation_degrees = Vector3(-49.0, -36.0, 0)
 	key.light_energy = 0.94
 	key.shadow_enabled = true
-	key.directional_shadow_max_distance = 40.0
+	# One shadow projection covers this compact arena. Multiple cascades
+	# redraw hundreds of small robot details with little change on screen.
+	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	key.directional_shadow_max_distance = 32.0
 	add_child(key)
 
 

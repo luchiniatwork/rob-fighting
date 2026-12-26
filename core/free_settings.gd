@@ -1,10 +1,12 @@
 class_name FreeSettings
 extends RefCounted
-## Free play preferences only. Nothing here is applied to the global audio
-## bus, project input map, or to another mode's save.
+## Shared preferences. Keep the original path and read v1's two switches.
+## Never touch the global audio bus, input map or career save.
 const PATH := "user://free_settings.json"
 var steady := false
 var sound := true
+var quiet := false
+var markers := true
 
 
 func _init() -> void:
@@ -20,12 +22,21 @@ func _init() -> void:
 	if data.version == 1 and data.get("steady") is bool and data.get("sound") is bool:
 		steady = data.steady
 		sound = data.sound
+		if data.get("quiet") is bool:
+			quiet = data.quiet
+		if data.get("markers") is bool:
+			markers = data.markers
+
+
+func apply(bout: CombatMatch) -> void:
+	bout.set_presentation(steady, sound, -12.0 if quiet else 0.0, markers)
 
 
 func save() -> bool:
 	var file := FileAccess.open(PATH, FileAccess.WRITE)
 	if not file:
 		return false
-	var ok := file.store_string(JSON.stringify({"version": 1, "steady": steady, "sound": sound}))
+	var ok := file.store_string(JSON.stringify({"version": 1, "steady": steady,
+		"sound": sound, "quiet": quiet, "markers": markers}))
 	file.flush()
 	return ok and file.get_error() == OK

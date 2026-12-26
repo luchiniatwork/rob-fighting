@@ -22,8 +22,8 @@ run() {
 
 run --editor --quit
 run --quit-after 10
-for suite in combat combat_qa workshop_rules workshop_flow practice damage actuators build_qa free_library free_arena free_flow \
-    career season_rules career_flow career_campaign; do
+for suite in combat combat_qa workshop_rules workshop_flow practice damage actuators build_qa free_library free_arena free_flow pit_school \
+    career season_rules economy benchmark career_flow career_campaign; do
     printf '%s: ' "$suite"
     export XDG_DATA_HOME="$scratch/data/$suite"
     run --fixed-fps 60 --script "res://tests/$suite.gd"

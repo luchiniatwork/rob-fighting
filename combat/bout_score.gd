@@ -2,6 +2,7 @@ class_name BoutScore
 extends RefCounted
 ## Each judge ranks their own criterion first. Only ties consult the next
 ## preference. If every fact ties, all three use one fair pre-bout draw.
+const ATTACK_GAP := 0.4
 const JUDGES := ["Impact", "Aggression", "Control"]
 const PRIORITY := [["damage", "attack", "control"], ["attack", "control", "damage"],
 	["control", "damage", "attack"]]
@@ -29,7 +30,7 @@ func record(slot: int, hit: CombatImpact, result: Dictionary) -> void:
 	facts.glancing += int(hit.glancing)
 	facts.weapon_hits += int(hit.kind != "ram")
 	# Simultaneous blades and repeated heat ticks aren't separate charges.
-	if _last_hit[slot] >= 0.4:
+	if _last_hit[slot] >= ATTACK_GAP:
 		facts.attacks += 1
 	_last_hit[slot] = 0.0
 	_last_attack[slot] = 0.0

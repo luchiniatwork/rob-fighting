@@ -129,6 +129,9 @@ func _season() -> void:
 		await _drive_round()
 		print("%s: %s vs %s after %.2fs   /   %s" % [host.club.state.division, host.club.state.last.headline,
 			rival, bout.report.elapsed, host.club.state.last.news])
+		print("Ledger / %s / %s: prize $%d + sponsor $%d, service $%d, cash $%d" % [
+			host.club.state.division, host.club.plan().display_name, host.club.state.last.prize,
+			host.club.state.last.fee, host.club.quote().service, host.club.state.cash])
 		_tap(KEY_ESCAPE)
 		await _wait(4)
 		if i == 5:

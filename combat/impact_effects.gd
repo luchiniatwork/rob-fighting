@@ -5,6 +5,8 @@ const CAP := 72
 const RATE := 22050
 var reduced_motion := false
 var sound_enabled := true
+var gain_db := 0.0
+var _panels := [ArenaMetal.paint(FighterSkin.COLORS[0]), ArenaMetal.paint(FighterSkin.COLORS[1])]
 var _sparks := ArenaMetal.paint(Color("ff6e11"))
 var _hot := ArenaMetal.paint(Color("ffe075"))
 var _scrap := ArenaMetal.paint(Color("9a704f"), 0.44)
@@ -34,22 +36,24 @@ func clear() -> void:
 	_sound.stop()
 
 
-func burst(hit: CombatImpact, broken: bool) -> void:
+func burst(hit: CombatImpact, broken: bool, slot := 0) -> float:
 	var force := clampf(hit.damage / 40.0 + hit.impulse.length() / 250.0, 0.06, 1.0)
+	if hit.kind == "flipper":
+		force = maxf(force, 0.60)
 	if broken:
 		force = maxf(0.72, force)
-	_sound.volume_db = lerpf(-24.0, -5.0, force)
+	_sound.volume_db = gain_db + lerpf(-24.0, -6.0, force)
 	_sound.pitch_scale = _rng.randf_range(0.9, 1.12) * (1.55 - force * 0.72)
 	# The headless display can run hundreds of rounds without pumping the
 	# audio driver. Don't queue inaudible playbacks there.
-	if sound_enabled and DisplayServer.get_name() != "headless":
+	if (broken or hit.kind != "flame") and sound_enabled and DisplayServer.get_name() != "headless":
 		_sound.play()
-	var count := 4 + roundi(14 * force)
+	var count := 3 + roundi(19 * force)
 	if reduced_motion:
 		count = 3 if broken else 1
 	for i in mini(count, CAP - _pieces.size()):
 		var piece := Fragment.new()
-		piece.scrap = broken and i % 3 == 0
+		piece.scrap = broken and i % 4 == 0
 		var direction := Vector3(_rng.randf_range(-1.2, 1.2), _rng.randf_range(0.35, 1.5),
 			_rng.randf_range(-1.2, 1.2)) - hit.incoming * 0.75
 		piece.velocity = direction * (2.1 + force * 2.8)
@@ -57,12 +61,18 @@ func burst(hit: CombatImpact, broken: bool) -> void:
 		if reduced_motion:
 			piece.velocity *= 0.23
 			piece.life = 0.14
-		var size := Vector3(0.19, 0.055, 0.13) if piece.scrap else Vector3(0.036, 0.036, 0.12 + force * 0.18)
+		var size := Vector3(0.036, 0.036, 0.09 + force * 0.29)
 		var paint := _scrap if piece.scrap else (_sparks if i % 2 else _hot)
+		if piece.scrap:
+			size = Vector3(0.26, 0.046, 0.18) * _rng.randf_range(0.52, 1.18)
+			if i % 8 == 0:
+				paint = _panels[slot]
+			piece.velocity *= 0.63
 		piece.mesh = ArenaMetal.box(self, size, to_local(hit.point) + Vector3.UP * 0.16, paint)
 		piece.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		piece.mesh.look_at(piece.mesh.global_position + direction)
 		_pieces.append(piece)
+	return force
 
 
 func _process(delta: float) -> void:
@@ -80,6 +90,9 @@ func _process(delta: float) -> void:
 			piece.velocity.y = absf(piece.velocity.y) * 0.32
 		if piece.scrap and not reduced_motion:
 			piece.mesh.rotate_x(delta * 12.0)
+			piece.mesh.rotate_z(delta * 7.0)
+		elif not reduced_motion and piece.velocity.slide(Vector3.UP).length_squared() > 0.001:
+			piece.mesh.look_at(piece.mesh.global_position + piece.velocity, Vector3.UP, false)
 		piece.mesh.scale = Vector3.ONE * minf(1.0, 12.0 * piece.life)
 
 

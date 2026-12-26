@@ -22,6 +22,8 @@ func _run() -> void:
 		await _righting()
 		await _live_ai()
 	bout.free()
+	if capture:
+		await create_timer(0.4).timeout
 	print("Damage: %d failed" % failed)
 	quit(1 if failed else 0)
 
@@ -98,15 +100,19 @@ func _split_shift() -> void:
 	_check(sound.stream is AudioStreamWAV and sound.stream.get_length() > 0.2,
 		"feedback uses a synthesized impact waveform")
 	if capture:
+		_check(bout.machinery._voices[0].rotor.playing and not bout.machinery._voices[0].jet.playing,
+			"saws drive the rotor loop, not the burner")
 		await _capture("cutting")
 	await _wait(12)
 	_key(KEY_SPACE, false)
 	_check(not pack.intact() and not victim.mobile and victim.condition.power == 0.0, "sustained twin cuts disable an exposed power pack")
+	_check("LOST" in bout._hud._alert[1].text and "No power" in bout._hud._alert[1].text, "loss and consequence stay visible together")
 	_check(not _model(victim).by_id[pack_id].visible and bout.effects.get_child_count() > 4, "lost pack disappears amid fragments")
 	if capture:
 		await _capture("break")
 		bout.immobilized[1] = 9.95
 		await _wait(6)
+		_check(not bout.machinery._voices[0].rotor.playing, "verdict stops moving weapon audio")
 		await _capture("break-ko")
 	else:
 		await _wait(602)
@@ -136,11 +142,14 @@ func _burn() -> void:
 	_check(events.size() >= 2 and events[0].kind == "flame" and events[0].result.damage > 0.0
 		and _part(actor, "saw").spin == 0 and _part(actor, "saw", 1).spin == 0, "E burns without powering either blade")
 	if capture:
+		_check(bout.machinery._voices[0].jet.playing and not bout.machinery._voices[0].rotor.playing,
+			"flame uses an independent loop")
 		await _capture("flame")
 	await _wait(70)
 	_check(not jet.firing and not cone.visible and jet.cooldown > 2.0 and jet.fuel < 4.5, "overheated jet locks out and consumes fuel")
 	_key(KEY_E, false)
 	if capture:
+		_check(not bout.machinery._voices[0].jet.playing, "overheat shuts down the jet loop")
 		return
 	await _arena(_build("saw"), _build("wedge"), 7.0)
 	jet = _part(bout.fighters[0], "flame")
@@ -294,6 +303,8 @@ func _failures() -> void:
 	_key(KEY_W, false)
 	_check(actor.mobile and actor.condition.drive.x == 0.0 and actor.condition.drive.y > 0.0 and absf(actor.angular_velocity.y) > 0.3,
 		"one missing wheel produces asymmetric drive, not instant KO")
+	_check("L OUT" in bout._hud._alert[0].text and "Power limited" in bout._hud._alert[0].text,
+		"persistent HUD names the missing side and power constraint")
 	var arm := _part(saw, "fork")
 	_local_hit(saw, arm.pose.origin + Vector3.UP * 0.09, Vector3.DOWN, 44.0)
 	_key(KEY_ENTER)

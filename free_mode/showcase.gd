@@ -29,17 +29,22 @@ func _ready() -> void:
 		var light := DirectionalLight3D.new()
 		light.rotation_degrees = angle
 		light.shadow_enabled = angle.y < 0
+		light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 		light.directional_shadow_max_distance = 10.0
 		light.light_color = Color("fff4e2") if light.shadow_enabled else Color("85d9ff")
-		light.light_energy = 1.1
+		light.light_energy = 0.93 if light.shadow_enabled else 0.66
 		_view.add_child(light)
 	var stage := Node3D.new()
 	_view.add_child(stage)
 	var rim := ArenaMetal.paint(Color("394d60"), 0.4)
 	var dark := ArenaMetal.paint(Color("182735"), 0.32)
 	var brass := ArenaMetal.paint(WorkshopView.AMBER, 0.12, 0.3)
-	ArenaMetal.cylinder(stage, 1.72, 0.24, Vector3.DOWN * 0.41, rim)
-	ArenaMetal.cylinder(stage, 1.66, 0.04, Vector3.DOWN * 0.28, dark)
+	# Recessed turntable with a warning band and matching datum marks.
+	var ring := ArenaMetal.paint(WorkshopView.MINT, 0.1, 0.7)
+	for band in [[1.68, 0.09, 0.50, rim], [1.64, 0.06, 0.43, dark], [1.65, 0.015, 0.42, ring],
+			[1.72, 0.10, 0.35, rim], [1.66, 0.04, 0.28, dark]]:
+		var strip := ArenaMetal.cylinder(stage, band[0], band[1], Vector3.DOWN * band[2], band[3])
+		(strip.mesh as CylinderMesh).radial_segments = 60
 	for i in 60:
 		var at := Vector3(0, -0.256, 1.56).rotated(Vector3.UP, i * TAU / 60)
 		ArenaMetal.box(stage, Vector3(0.055, 0.012, 0.14), at, brass if i % 10 < 3 else rim).rotation.y = i * TAU / 60 + 0.45

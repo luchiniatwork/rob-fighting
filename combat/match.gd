@@ -16,6 +16,7 @@ var local_versus := false
 ## The series or career host owns rematches and opponent selection.
 ## Set before add_child. The exit signal returns control to that host.
 var managed_round := false
+var lesson: DrivingLesson
 ## Set per scene before add_child. Standalone and official defaults stay intact.
 var duration_s := DURATION
 var count_s := COUNT
@@ -31,6 +32,7 @@ var _specs: Array[RobotSpec] = []
 var _ai: ArenaDriver
 var _score: BoutScore
 var effects := ImpactEffects.new()
+var machinery := MachineAudio.new()
 var _skins: Array[FighterSkin] = []
 
 @onready var arena: FoundryArena = $Arena
@@ -43,9 +45,11 @@ func configure(left: RobotSpec, right: RobotSpec, local_versus: bool = false) ->
 	self.local_versus = local_versus
 
 
-func set_presentation(steady: bool, sound: bool) -> void:
+func set_presentation(steady: bool, sound: bool, gain_db := 0.0, markers := false) -> void:
 	$Camera.reduced_motion = steady
 	effects.sound_enabled = sound
+	effects.gain_db = gain_db
+	$HUD.markers = markers
 
 
 func _enter_tree() -> void:
@@ -59,9 +63,20 @@ func _ready() -> void:
 		configure(RobotAssembly.build(RobotBlueprint.starter("flipper")),
 			RobotAssembly.build(RobotBlueprint.starter("wedge")))
 	add_child(effects)
+	add_child(machinery)
+	if effects.sound_enabled and DisplayServer.get_name() != "headless":
+		machinery.setup(effects.gain_db)
 	Input.joy_connection_changed.connect(_pad_changed)
 	controls.resume(Input.get_connected_joypads(), local_versus, previous_pads)
+	if lesson:
+		_hud.add_child(lesson)
+		lesson.retry.connect(restart)
+		lesson.leave.connect(exit_requested.emit)
 	restart()
+
+
+func _exit_tree() -> void:
+	machinery.stop()
 
 
 func restart() -> void:
@@ -70,6 +85,7 @@ func restart() -> void:
 	fighters.clear()
 	_skins.clear()
 	effects.clear()
+	machinery.stop()
 	for slot in 2:
 		var body := Fighter.new()
 		body.assemble(_specs[slot])
@@ -96,6 +112,9 @@ func restart() -> void:
 	controls.clear_taps()
 	camera.frame(fighters, 0.0, true)
 	_hud.begin(_specs, local_versus, count_s)
+	if lesson:
+		lesson.reset(fighters[0].position)
+		_hud.lesson_mode()
 	_update_legend()
 	_refresh()
 
@@ -125,6 +144,8 @@ func _update_legend() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		controls.clear()
+		if lesson:
+			lesson.clear()
 
 
 func _input(event: InputEvent) -> void:
@@ -147,7 +168,7 @@ func _input(event: InputEvent) -> void:
 		_hud.page(1)
 	elif not report.is_empty() and (key == KEY_LEFT or button == JOY_BUTTON_DPAD_LEFT):
 		_hud.page(-1)
-	elif not managed_round and (key == KEY_R or button == JOY_BUTTON_START):
+	elif (lesson or not managed_round) and (key == KEY_R or button == JOY_BUTTON_START):
 		restart()
 	elif not managed_round and (key == KEY_TAB or button == JOY_BUTTON_BACK):
 		local_versus = not local_versus
@@ -175,11 +196,16 @@ func _physics_process(delta: float) -> void:
 		var body := fighters[slot]
 		if _escaped(body.position):
 			_recover(slot)
-		if slot == 1 and not local_versus:
+		if lesson:
+			body.command = controls.command(0) if slot == 0 else CombatCommand.new()
+			if slot == 0:
+				lesson.apply(body.command)
+		elif slot == 1 and not local_versus:
 			body.command = _ai.command(body, fighters[0], delta)
 		else:
 			body.command = controls.command(slot)
 		body.advance_tool(delta)
+		machinery.update(slot, body)
 	# Sample both attacks before a broken module can suppress a simultaneous hit.
 	var contacts := [fighters[0].impacts(fighters[1], delta), fighters[1].impacts(fighters[0], delta)]
 	for slot in 2:
@@ -189,7 +215,7 @@ func _physics_process(delta: float) -> void:
 			if not hit.impulse.is_zero_approx():
 				body.apply_impulse(-0.32 * hit.impulse, (hit.point - body.global_position).limit_length(1.0))
 			_score.record(slot, hit, result)
-			effects.burst(hit, not result.broken.is_empty())
+			camera.impact(effects.burst(hit, not result.broken.is_empty(), 1 - slot))
 			_hud.feedback(1 - slot, fighters[1 - slot], hit, result)
 			impact.emit(slot, hit, result)
 	# Neutral venue damage never awards weapon hits to either driver.
@@ -199,7 +225,7 @@ func _physics_process(delta: float) -> void:
 			var hit := device.contact(fighters[slot])
 			if hit:
 				var result := fighters[slot].receive(hit)
-				effects.burst(hit, not result.broken.is_empty())
+				camera.impact(effects.burst(hit, not result.broken.is_empty(), slot))
 				_hud.feedback(slot, fighters[slot], hit, result)
 	for slot in 2:
 		var body := fighters[slot]
@@ -226,10 +252,13 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	camera.frame(fighters, delta)
+	_hud.track(camera, fighters)
 
 
 func _refresh() -> void:
 	_hud.refresh(time_left, fighters, immobilized)
+	if lesson:
+		lesson.coach(fighters[0], fighters[1])
 
 
 func _escaped(at: Vector3) -> bool:
@@ -265,5 +294,6 @@ func _finish(winner: int, method: String, ballots: Array[Dictionary] = []) -> vo
 		"damage": [fighters[0].condition.snapshot(), fighters[1].condition.snapshot()],
 		"metrics": _score.metrics.duplicate(true),
 	}
+	machinery.stop()
 	_hud.show_result(report)
 	finished.emit(report.duplicate(true))

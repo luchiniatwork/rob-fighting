@@ -7,7 +7,7 @@ the moment a rival knocks the wheel off.
 **Status:** Free Mode and all six career divisions are playable, from Antweight to the Heavyweight World Championship.
 Follow the [roadmap](ROADMAP.md) and [test log](docs/WORKLOG.md) for verified progress.
 
-## Play the prototype
+## Play
 
 Open `project.godot` in Godot 4.8 and press **F5**. With the command-line executable on your path:
 
@@ -18,6 +18,10 @@ godot --path .
 
 Use **Arrows / D-pad** to move, **Enter / A** to select, and **Esc / B** to go back.
 
+- **Pit school** teaches driving, lining up and flipping an idle target. It also explains builds and contracts.
+  Use the keyboard, a controller, or the lesson's on-screen controls.
+- **Settings & controls** saves camera, robot label, and sound preferences across modes.
+  Choose **Steady** for reduced motion. Choose **Quiet** or **Off** to reduce or mute the sound.
 - **Career** starts or resumes an autosaved team. Start with $925 and an antweight flipper plan.
 - **Robot library** → **Open sandbox** to build, or **Practice now** to drive. All parts are available.
   Switch to **No cap** to try overweight designs. Overweight designs can only enter no-cap practice.
@@ -34,7 +38,8 @@ Exhibition also lets you select a rival tactic: Press, Flank, Counter, or Cycle.
 1. Register a team. Check **Sponsors** before buying anything. Jack Works pays you for entering with a flipper.
 2. Edit the plan in **Team HQ**. Testing is free. Buy missing parts in **Supply** before an official fight.
 3. Open **Scout & fight**. Win the qualifier, play three league fixtures, then contest the playoff and title.
-   Leaving an official bout before the verdict counts as a forfeit, including an interrupted entry on reload.
+   **Esc / Y** pauses an official bout. Resume or confirm a forfeit. Closing the game before the verdict
+   forfeits the entry, including an interruption detected on reload.
 4. Check your receipt and repair estimate in **Debrief**. Use **Service** to repair parts. If funds run out,
    finish a **Loaner event** to earn $400 without risking your own hardware or league record.
 5. Win the Wireworks Cup to unlock Beetleweight in **Hangar**. Each class keeps its own design and parts.
@@ -75,7 +80,7 @@ from the flame jet. Saw triggers can be reassigned separately. Give spinners tim
 | Tool group 2 | E | K | X |
 | Brake | F | M | B |
 
-Use **V** for a steady camera. **Esc / Y** leaves a bout or continues from a result.
+Use **V** to switch camera modes. **Esc / Y** exits free play, pauses an official bout, or continues from a result.
 In practice only, **Tab / Back** toggles local play and **R / Start** restarts.
 One gamepad in local play belongs to P2. Two gamepads control separate robots.
 
@@ -89,6 +94,9 @@ On Linux, run `tests/run.sh` for a headless import, startup check, and isolated 
 Set `GODOT` to an absolute executable path if necessary. Use disposable save directories for persistence tests.
 For a rendered run, use a fresh `XDG_DATA_HOME` and run
 `godot --path . --fixed-fps 60 --script res://tests/practice.gd -- --capture`.
+
+For a display benchmark, run `godot --path . --resolution 1280x720 --script res://tests/benchmark.gd`
+without `--fixed-fps`. With `--headless --fixed-fps 60`, the same script measures simulation cost, not display FPS.
 
 ## How the game fits together
 

@@ -6,6 +6,15 @@ extends Camera3D
 var _distance := 0.0
 var _center := Vector3.ZERO
 var reduced_motion := false
+var _recoil := 0.0
+var _lockout := 0.0
+
+
+func impact(strength: float) -> void:
+	# One shallow pull-back, never a shake or a zoom into the HUD margin.
+	if not reduced_motion and _lockout <= 0.0 and strength >= 0.55:
+		_recoil = strength * 0.32
+		_lockout = 0.65
 
 
 func _ready() -> void:
@@ -36,4 +45,9 @@ func frame(fighters: Array[Fighter], delta: float, snap := false) -> void:
 		fit = maxf(fit, pos.z + depth + 0.65)
 	# Zoom out immediately for safety, ease back in after separation.
 	_distance = fit if snap else maxf(fit, lerpf(_distance, fit, follow * 0.55))
-	global_position = _center + global_basis.z * _distance
+	if snap or reduced_motion:
+		_recoil = 0.0
+		_lockout = 0.0
+	global_position = _center + global_basis.z * (_distance + _recoil)
+	_recoil *= exp(-delta * 12.0)
+	_lockout -= delta

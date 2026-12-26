@@ -102,3 +102,21 @@ machine paths outside the repository. See the [roadmap](../ROADMAP.md) for accep
   won all six titles, restored the original garage and won a new qualifier. Separate rendered tests
   covered weapon strikes, hazards, sponsor choices and trophy screens. The campaign renders menus,
   not every physics frame; the actuator run on main rendered the hammer and lifter in combat.
+
+## Phase 6 — Presentation, onboarding and performance
+
+- Added Pit school, a hands-on driving and flipper lesson, clearer damage feedback, machinery audio,
+  optional team markers, and shared sound and steady-camera settings. Leaving an official match now
+  pauses for confirmation with **Resume** focused. The forfeit prompt shows the penalty.
+- All 18 headless suites passed on main. Inspected rendered home, lesson hit, and forfeit screens at
+  1280×720. The implementation check also covered 1024×768 and verified motor sound stream lifecycle
+  through the dummy driver. Reduced motion suppresses impact recoil.
+- Checked all 14 sponsor offers. Starter kits cost $885–$1,478. Service after ordinary fatigue costs
+  $14–$29. Rebuilding after total destruction costs $621–$1,042, covered by two or three loaner events.
+  On the six-title route, two repair estimates exceeded the corresponding bout income; reserves covered both.
+- Reduced shadow texture size and redundant cascades. Ran `tests/benchmark.gd` on a Xeon Platinum 8481C,
+  eight logical CPUs, Godot 4.8 OpenGL Compatibility, Xvfb, Mesa 26.0.2 llvmpipe and dummy audio.
+  At 1280×720, over about six wall-clock seconds per bout, Foundry measured 26.87 FPS (37.21 ms/frame),
+  Breakwater 20.00 (50.00 ms), and Switchyard 23.73 (42.14 ms). These are **software-rendered** results,
+  not a GPU estimate. A separate headless run measured 0.37, 0.63 and 0.74 ms per simulation step
+  respectively, over 360 ticks per matchup. No hardware controller, speaker or native GPU checks yet.

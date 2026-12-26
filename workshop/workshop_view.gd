@@ -119,6 +119,12 @@ func _header(content: VBoxContainer, unrestricted: bool) -> void:
 	test.add_theme_stylebox_override("hover", _box(Color("ffe1ad"), TEXT))
 	test.add_theme_color_override("font_color", BG)
 	test.add_theme_color_override("font_hover_color", BG)
+	test.add_theme_color_override("font_focus_color", BG)
+	var outline := _box(BG, TEXT, 0)
+	outline.draw_center = false
+	outline.set_border_width_all(2)
+	outline.set_expand_margin_all(3)
+	test.add_theme_stylebox_override("focus", outline)
 
 
 func _catalog(left: VBoxContainer) -> void:
@@ -187,7 +193,7 @@ func _report(right: VBoxContainer) -> void:
 	power = _stat(right, "Power")
 	power_bar = _meter(right)
 	runtime = _stat(right, "Full draw")
-	price = _stat(right, "Build cost")
+	price = _stat(right, "Parts value")
 	offset = _stat(right, "Balance")
 	drive = _stat(right, "Speed")
 	steering = _stat(right, "Turn rate")
@@ -287,6 +293,19 @@ func _option(root: Control) -> OptionButton:
 	option.custom_minimum_size.y = 33
 	root.add_child(option)
 	return option
+
+
+static func logo(root: Control) -> void:
+	var badge := Control.new()
+	badge.custom_minimum_size = Vector2(58, 38)
+	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	root.add_child(badge)
+	badge.draw.connect(func() -> void:
+		for i in 3:
+			var points := PackedVector2Array()
+			for point in [Vector2(1, 34), Vector2(12, 4), Vector2(24, 4), Vector2(13, 34)]:
+				points.append(point + Vector2(i * 16, 0))
+			badge.draw_colored_polygon(points, MINT if i < 2 else AMBER))
 
 
 static func make_theme() -> Theme:

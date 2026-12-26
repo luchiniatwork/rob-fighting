@@ -52,25 +52,29 @@ func _home(focus := "Library") -> void:
 	series = null
 	_page("Main menu")
 	var actions := desk.column(426)
+	actions.add_theme_constant_override("separation", 8)
 	desk.label(actions, "BUILD. DRIVE. FIGHT.", Ink.AMBER, 30)
-	desk.note(actions, "Run a team in Career, or take a robot straight to the arena. Free bouts never cost parts or cash.")
+	desk.note(actions, "Run a team or head straight to the arena. Free bouts never cost parts or cash.")
 	desk.space(actions)
 	desk.action(actions, "Library", "  Robot library   /   Sandbox & practice", _library, true)
 	desk.action(actions, "Exhibition", "  Exhibition   /   vs AI", _fixture.bind(_exhibition))
 	desk.action(actions, "Local", "  Local versus   /   2 players", _fixture.bind(_versus))
 	desk.action(actions, "Career", "  Career   /   Team management", open_mode.bind(preload("res://career/career.tscn"), "Career"))
+	desk.action(actions, "School", "  Pit school   /   Learn to play", _school)
 	desk.action(actions, "Settings", "  Settings & controls", _settings)
 	desk.action(actions, "Quit", "  Quit game", get_tree().quit)
 	actions.get_node(focus).grab_focus()
 	var hero := desk.column()
 	desk.label(hero, "FEATURED BUILD     //     SPLIT SHIFT", Ink.MINT, 17)
 	desk.model(hero, RobotAssembly.build(RobotBlueprint.starter("saw")))
-	desk.label(hero, "01    Twin saw arm        /        02    Flame jet", Ink.TEXT, 19)
+	desk.label(hero, "G1   Twin saw arm        /        G2   Flame jet", Ink.TEXT, 19)
 
 
 ## Integration hook for an independently owned scene with an exit_requested signal.
 func open_mode(scene: PackedScene, return_focus: String) -> void:
 	var mode := scene.instantiate()
+	if mode is Career:
+		mode.settings = settings
 	_close_page()
 	mode.connect("exit_requested", func() -> void:
 		mode.queue_free()
@@ -79,23 +83,62 @@ func open_mode(scene: PackedScene, return_focus: String) -> void:
 	add_child(mode)
 
 
+func _school() -> void:
+	_page("Pit school", _home.bind("School"))
+	var deck := desk.column(460)
+	desk.label(deck, "01    /    LEARN THE FLIPPER", Ink.AMBER, 22)
+	desk.note(deck, "Drive Kickstand into an idle target. Land a real hit with its front blade. Reset as often as you like. No cash or parts at risk.")
+	desk.model(deck, RobotAssembly.build(RobotBlueprint.starter()), FighterSkin.COLORS[0])
+	desk.action(deck, "Drill", "  Start driving lesson   ›", _drill, true).grab_focus()
+	desk.action(deck, "Spar", "  Exhibition   /   Try a moving rival   ›", _fixture.bind(_exhibition))
+	var tips := desk.column()
+	desk.label(tips, "02    /    WIN A BOUT", Ink.MINT)
+	desk.note(tips, "Disable or overturn your rival through the count to win by KO. Upside down? Fire your flipper to recover. At time, win two of three votes: break parts, attack first and often, or pin and push.")
+	desk.label(tips, "03    /    BUILD IN THE WORKSHOP", Ink.MINT)
+	desk.note(tips, "Start in Robot library. Pick a part and an empty cell. R turns it. Inspect a post or fork to fit tools in sockets. G changes trigger group. Watch mass and power. Test arena is free.")
+	desk.note(tips, "Try Split Shift: hold Space / A to lower the saws. Add E / X for short bursts of flame. Protect the arm: losing it costs both saws.")
+	desk.label(tips, "04    /    FUND YOUR TEAM", Ink.MINT)
+	desk.note(tips, "In Career, sign Jack Works before buying the starter kit in Supply. Field a flipper for a bonus. Only one contract runs at a time.")
+	desk.note(tips, "Debrief shows a repair estimate, not a charge. Service parts below 50% before entry. Short of cash? Finish a Loaner event for $400, even if you lose.")
+
+
+func _drill() -> void:
+	_close_page()
+	bout = MATCH.instantiate()
+	bout.managed_round = true
+	bout.lesson = DrivingLesson.new()
+	settings.apply(bout)
+	bout.exit_requested.connect(func():
+		bout.queue_free()
+		bout = null
+		_school()
+	, CONNECT_ONE_SHOT)
+	add_child(bout)
+
+
 func _settings() -> void:
 	_page("Settings & controls", _home.bind("Settings"))
 	var options := desk.column(454)
-	desk.label(options, "FREE PLAY    /    PRESENTATION", Ink.MINT, 18)
-	desk.note(options, "Steady view holds the camera back and reduces movement and debris.")
-	desk.option(options, "Camera", ["Camera   /   Follow", "Camera   /   Steady"], int(settings.steady),
+	desk.label(options, "ALL MODES    /    PRESENTATION", Ink.MINT, 18)
+	desk.note(options, "Steady view reduces zoom, debris and tool motion. It also removes impact recoil.")
+	desk.option(options, "Camera", ["Camera   /   Follow", "Camera   /   Steady · reduced motion"], int(settings.steady),
 		func(index: int):
 			settings.steady = bool(index)
 			_save_settings()
 	).grab_focus()
-	desk.option(options, "Audio", ["Impact sound   /   Off", "Impact sound   /   On"], int(settings.sound),
+	desk.option(options, "Audio", ["Sound   /   Off", "Sound   /   Quiet", "Sound   /   Full"], 0 if not settings.sound else (1 if settings.quiet else 2),
 		func(index: int):
-			settings.sound = bool(index)
+			settings.sound = index > 0
+			settings.quiet = index == 1
+			_save_settings()
+	)
+	desk.option(options, "Markers", ["Robot labels   /   Off", "Robot labels   /   P1, P2, CPU"], int(settings.markers),
+		func(index: int):
+			settings.markers = bool(index)
 			_save_settings()
 	)
 	desk.space(options)
-	desk.note(options, "Applies to practice, exhibition and local versus. Press V during a fight to switch views for that bout.")
+	desk.note(options, "Career, Free Mode and practice share these settings. V switches cameras for one bout. Robot labels identify each driver without relying on paint color.")
 	var help := desk.column()
 	desk.label(help, "DRIVE     /     TOOLS 1 + 2     /     BRAKE", Ink.AMBER)
 	desk.label(help, "P1     WASD      ·      Space + E      ·      F")
@@ -104,12 +147,12 @@ func _settings() -> void:
 	desk.note(help, "Local play: use two pads or share a keyboard. A single pad belongs to P2. In solo play it drives P1.")
 	desk.space(help)
 	desk.label(help, "WORKSHOP    /    PRACTICE", Ink.MINT)
-	desk.note(help, "On the deck, move with arrows or D-pad. Enter / A fits a part. Esc / B cancels. LB / RB jumps to the toolbar / deck. Y tests the build.")
-	desk.note(help, "Practice only: R / Start resets and Tab / Back changes opponent control. Esc / Y leaves any fight or continues after the result.")
+	desk.note(help, "On the deck, move with arrows or D-pad. Enter / A fits a part. Esc / B cancels. LB / RB jumps to the toolbar / deck. Y tests in sandbox or saves in Career.")
+	desk.note(help, "Practice only: R / Start resets and Tab / Back changes opponent control. Esc / Y exits or continues after the result. Confirm to forfeit an official bout.")
 
 
 func _save_settings() -> void:
-	desk.footer.text = "Free play settings saved." if settings.save() else "Could not save. Settings apply until you quit."
+	desk.footer.text = "Settings saved for all modes." if settings.save() else "Could not save. Settings apply until you quit."
 
 
 func _library() -> void:
@@ -148,8 +191,7 @@ func _practice(test: bool, resume := false) -> void:
 	var draft := _draft if resume else library.copy(_selection, _unrestricted)
 	editor.unrestricted_sandbox = _draft_unrestricted if resume else _unrestricted
 	editor.set_blueprint(draft)
-	host.steady = settings.steady
-	host.sound = settings.sound
+	host.settings = settings
 	host.exit_requested.connect(_leave_editor.bind(host), CONNECT_ONE_SHOT)
 	_close_page()
 	add_child(host)
@@ -190,7 +232,7 @@ func _round() -> void:
 	bout = MATCH.instantiate()
 	series.begin(bout)
 	_setup.configure(bout)
-	bout.set_presentation(settings.steady, settings.sound)
+	settings.apply(bout)
 	bout.exit_requested.connect(_leave_bout, CONNECT_ONE_SHOT)
 	add_child(bout)
 

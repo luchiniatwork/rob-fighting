@@ -7,6 +7,8 @@ const HOT := Color("ffcb66")
 const TEAM := [Color("55eeff"), Color("ff995a")]
 const ROWS := 6
 
+var markers := false
+var _tags: Array[Label] = []
 var _local := false
 var _count_s := CombatMatch.COUNT
 var _title: Array[Label] = []
@@ -14,6 +16,7 @@ var _tool: Array[Label] = []
 var _last_tools: Array[String] = ["", ""]
 var _alert: Array[Label] = []
 var _until: Array[float] = [0.0, 0.0]
+var _damage_text: Array[String] = ["", ""]
 var _timer: Label
 var _mode: Label
 var _drive: Label
@@ -34,11 +37,34 @@ func _ready() -> void:
 	add_child(screen)
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for slot in 2:
+		var tag := Label.new()
+		tag.add_theme_stylebox_override("normal", WorkshopView._box(INK, TEAM[slot], 4))
+		tag.add_theme_color_override("font_color", Color.WHITE)
+		tag.add_theme_font_size_override("font_size", 18)
+		tag.visible = markers
+		screen.add_child(tag)
+		_tags.append(tag)
 	_header(screen)
 	var bar := _panel(screen, INK, -75, 75, true)
 	_drive = _line(bar, 7, 30, 18, Color.WHITE)
 	_actions = _line(bar, 38, 27, 16, MUTED)
 	_result_card(screen)
+
+
+func track(camera: Camera3D, fighters: Array[Fighter]) -> void:
+	if not markers or _veil.visible:
+		return
+	for slot in 2:
+		var body := fighters[slot]
+		var lift := 1.00 if body.global_basis.y.y > 0.7 else 1.35
+		var point := camera.unproject_position(body.global_position + camera.global_basis.y * lift)
+		var tag := _tags[slot]
+		tag.position = (point - Vector2(tag.size.x * 0.5, tag.size.y + 4)).round()
+		tag.position.y = maxf(98, tag.position.y)
+	if _tags[0].get_rect().intersects(_tags[1].get_rect()):
+		_tags[0].position.x -= _tags[0].size.x * 0.5 + 3
+		_tags[1].position.x += _tags[1].size.x * 0.5 + 3
 
 
 func _header(screen: Control) -> void:
@@ -132,17 +158,24 @@ func begin(specs: Array[RobotSpec], local: bool, count_s := CombatMatch.COUNT) -
 	_headline.add_theme_color_override("font_color", Color.WHITE)
 	_mode.text = "LOCAL  VS" if local else "PLAYER  VS  AI"
 	for slot in 2:
+		_tags[slot].text = _tag(slot)
 		_title[slot].text = "%s   /   %s" % [_tag(slot), specs[slot].display_name.to_upper()]
+
+
+func lesson_mode() -> void:
+	_mode.text = "PIT SCHOOL"
+	_tags[1].text = "TARGET"
+	_title[1].text = "TARGET   /   SLIPSTREAM"
 
 
 func legend(pads: Array[int], steady: bool, managed_round := false) -> void:
 	var connected := pads.count(-1) < pads.size()
-	var instructions := "P1   WASD  Drive    SPACE / E  Tools 1/2    F  Brake"
+	var instructions := "P1   WASD  Drive    SPACE / E  Tools    F  Brake"
 	if _local:
-		instructions += "      ·      P2   Arrows    ENTER / K  Tools 1/2    M  Brake"
+		instructions += "     ·     P2   Arrows    ENTER / K  Tools    M  Brake"
 	if connected:
 		var assignment := "P1 + P2" if pads[0] >= 0 and pads[1] >= 0 else ("P1" if pads[0] >= 0 else "P2")
-		instructions += "     ·     %s  Pad: stick · A/X tools · B brake" % assignment
+		instructions += "     ·     %s pad: stick · A/X · B brake" % assignment
 	_drive.text = instructions
 	_drive.add_theme_font_size_override("font_size", 16 if connected and _local else 18)
 	var toggle := "Play vs AI" if _local else "Local versus"
@@ -159,18 +192,23 @@ func legend(pads: Array[int], steady: bool, managed_round := false) -> void:
 
 
 func feedback(slot: int, target: Fighter, hit: CombatImpact, result: Dictionary) -> void:
+	# A following glancing contact must not erase the break on the same tick.
+	if result.broken.is_empty() and _until[slot] > 0.5 and " LOST" in _damage_text[slot]:
+		return
 	var text := "Glancing" if hit.glancing else "Direct"
 	if hit.kind == "flame":
 		text = "Heat"
 	else:
 		text += " " + hit.kind
 	if not result.parts.is_empty():
-		var damaged: String = result.parts.front()
+		var damaged: String = result.broken.back() if not result.broken.is_empty() else result.parts.front()
 		var part := target.condition.modules[damaged].data
 		text += "   /   " + PartCatalog.PARTS[part.definition].label
 		if not result.broken.is_empty():
-			text += " LOST"
-	_alert[slot].text = text
+			text = PartCatalog.PARTS[part.definition].label + " LOST"
+			if result.broken.size() > 1:
+				text += "  +%d" % (result.broken.size() - 1)
+	_damage_text[slot] = text
 	_until[slot] = 1.5
 
 
@@ -261,15 +299,24 @@ func refresh(seconds: float, fighters: Array[Fighter], counts: Array[float]) -> 
 			status = "Use flipper to self-right"
 		elif counts[slot] >= 0.35:
 			status = "No traction"
-		elif _until[slot] > 0.0:
-			continue
-		elif state.drive.x <= 0 or state.drive.y <= 0:
-			status = "Left drive lost" if state.drive.x <= 0 else "Right drive lost"
-		elif state.power < 1.0:
-			status = "Power limited to %d%%" % roundi(state.power * 100.0)
+		else:
+			if _until[slot] > 0.0:
+				status = _damage_text[slot]
+			elif state.power < 1.0:
+				status = "Power limited to " + _output(state.power)
+			if state.drive.x < 0.995 or state.drive.y < 0.995:
+				if not status.is_empty():
+					status += "    /    "
+				status += "Drive L %s  R %s" % [_output(state.drive.x), _output(state.drive.y)]
+		if not state.can_drive() and _until[slot] > 0.0 and " LOST" in _damage_text[slot]:
+			status += "   /   " + _damage_text[slot]
 		if counts[slot] >= 0.35:
 			status = "COUNT OUT   %d s    /    %s" % [ceili(_count_s - counts[slot]), status]
 		_alert[slot].text = status
+
+
+func _output(value: float) -> String:
+	return "%d%%" % maxi(1, roundi(value * 100)) if value > 0 else "OUT"
 
 
 func show_result(report: Dictionary) -> void:

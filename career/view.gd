@@ -230,6 +230,8 @@ func _sponsors() -> void:
 		space(panel)
 		label(panel, "TARGET", MINT, 14)
 		label(panel, offer.goal, TEXT, 18, true)
+		if offer.has("attacks"):
+			label(panel, "Leave %.1f s between hits. Continuous contact counts once." % BoutScore.ATTACK_GAP, MUTED, 15, true)
 		label(panel, "Renew: meet target in %d of %d bouts." % [offer.target, offer.term], MUTED, 16, true)
 		space(panel)
 		var caption := "Renew   +$60 now" if state.renew == id else "Sign contract"
@@ -403,7 +405,7 @@ func _scout() -> void:
 	rule(right)
 	label(right, "WASD  Drive   ·   Space / E  Tools   ·   F  Brake\nPad: stick to drive, A / X tools, B brakes.", MUTED, 15, true)
 	space(right)
-	label(right, "Esc / Y or closing before the result forfeits the fight. No payout. Damage plus 10% wear instead of 2%.", AMBER, 16, true)
+	label(right, "Esc / Y asks to forfeit. Closing the game forfeits too. No payout. Damage plus 10% wear instead of 2%.", AMBER, 16, true)
 	_readiness(right, true)
 
 

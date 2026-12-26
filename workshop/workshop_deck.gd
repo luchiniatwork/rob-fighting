@@ -106,6 +106,7 @@ func _light(angles: Vector3, color: Color, strength: float, shadow: bool) -> voi
 	light.light_color = color
 	light.light_energy = strength
 	light.shadow_enabled = shadow
+	light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	light.directional_shadow_max_distance = 9.0
 	_view.add_child(light)
 
@@ -205,6 +206,9 @@ func _outline(center: Vector3, width: float, depth: float, color: Color) -> void
 	for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2.ONE, Vector2(-1, 1)]:
 		points.append(_camera.unproject_position(center + Vector3(corner.x * width, 0, corner.y * depth) / 2.0))
 	_overlay.draw_colored_polygon(points, Color(color, 0.16))
+	if color == BAD:
+		_overlay.draw_line(points[0], points[2], color, 3.0, true)
+		_overlay.draw_line(points[1], points[3], color, 3.0, true)
 	points.append(points[0])
 	_overlay.draw_polyline(points, color, 2.5, true)
 
@@ -214,6 +218,12 @@ func _draw_marks() -> void:
 		return
 	var font := get_theme_default_font()
 	var ink := Color("a6bfd3")
+	# Painted registration corners and cross-hatched blocked placements.
+	for x in [1, -1]:
+		for y in [1, -1]:
+			var corner := Vector2(9 if x == 1 else size.x - 9, 9 if y == 1 else size.y - 9)
+			_overlay.draw_line(corner, corner + Vector2(x * 22, 0), ink, 2.0)
+			_overlay.draw_line(corner, corner + Vector2(0, y * 22), ink, 2.0)
 	if has_focus():
 		_overlay.draw_rect(Rect2(Vector2.ONE, size - 2 * Vector2.ONE), Color(MINT, 0.7), false, 2.0)
 	for x in GRID.x:

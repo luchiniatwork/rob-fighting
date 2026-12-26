@@ -7,6 +7,8 @@ signal exit_requested
 const PRACTICE := preload("res://core/practice.tscn")
 const MATCH := preload("res://combat/match.tscn")
 var club := CareerTeam.new()
+var settings := FreeSettings.new()
+var prompt: ForfeitPrompt
 var view: CareerView
 var practice: Practice
 var bout: CombatMatch
@@ -146,6 +148,7 @@ func _action(command: String, argument: String) -> void:
 func _workshop() -> void:
 	view.hide()
 	practice = PRACTICE.instantiate()
+	practice.settings = settings
 	var editor := practice.get_node("Workshop") as Workshop
 	editor.set_blueprint(club.plan())
 	var division: String = club.state.division
@@ -231,6 +234,7 @@ func _start_match(loan: bool) -> void:
 		rival = club.rival_plan()
 	view.hide()
 	bout = MATCH.instantiate()
+	settings.apply(bout)
 	bout.managed_round = true
 	if not loan:
 		var rules: Dictionary = CareerTour.CLASSES[club.state.division]
@@ -243,13 +247,28 @@ func _start_match(loan: bool) -> void:
 			bout.difficulty = ArenaDriver.Skill.ACE
 	bout.configure(left, RobotAssembly.build(rival))
 	bout.finished.connect(_finish)
-	bout.exit_requested.connect(_leave_match)
+	bout.exit_requested.connect(_request_leave)
 	add_child(bout)
 
 
 func _finish(report: Dictionary) -> void:
 	if not _paid:
 		_paid = club.exhibition(_ticket, report) if _loan else club.settle(_ticket, report)
+
+
+func _request_leave() -> void:
+	if _loan or not bout.report.is_empty():
+		_leave_match()
+		return
+	bout.controls.clear()
+	prompt = ForfeitPrompt.new()
+	prompt.controls = bout.controls
+	prompt.decided.connect(func(forfeit: bool):
+		prompt = null
+		if forfeit:
+			_leave_match()
+	)
+	add_child(prompt)
 
 
 func _leave_match() -> void:

@@ -16,12 +16,13 @@ const BAD := WorkshopView.BAD
 const FILL := Control.SIZE_EXPAND_FILL
 var buttons: Dictionary[String, Button] = {}
 var primary: Button
+var backdrop := BG
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var bg := ColorRect.new()
-	bg.color = BG
+	bg.color = backdrop
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	theme = Theme.new()
@@ -116,16 +117,7 @@ func rule(root: Control, color := LINE) -> void:
 
 
 func logo(root: Control) -> void:
-	var badge := Control.new()
-	badge.custom_minimum_size = Vector2(58, 38)
-	badge.size_flags_vertical = SIZE_SHRINK_CENTER
-	root.add_child(badge)
-	badge.draw.connect(func() -> void:
-		for i in 3:
-			var points := PackedVector2Array()
-			for point in [Vector2(1, 34), Vector2(12, 4), Vector2(24, 4), Vector2(13, 34)]:
-				points.append(point + Vector2(i * 16, 0))
-			badge.draw_colored_polygon(points, MINT if i < 2 else AMBER))
+	WorkshopView.logo(root)
 
 
 # Riveted cup with twin handles; unearned cups retain a hollow silhouette.

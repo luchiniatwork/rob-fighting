@@ -23,11 +23,7 @@ func build(section: String, go_back := Callable()) -> void:
 	var head := HBoxContainer.new()
 	layout.add_child(head)
 	head.add_theme_constant_override("separation", 18)
-	for i in 3:
-		var stripe := ColorRect.new()
-		stripe.custom_minimum_size = Vector2(12, 34)
-		stripe.color = Ink.AMBER if i < 2 else Ink.LINE
-		head.add_child(stripe)
+	Ink.logo(head)
 	label(head, "ROB FIGHTING", Ink.TEXT, 30)
 	label(head, " / ", Ink.LINE, 30)
 	label(head, section.to_upper(), Ink.MINT, 20).size_flags_horizontal = SIZE_EXPAND_FILL
@@ -45,7 +41,7 @@ func build(section: String, go_back := Callable()) -> void:
 	layout.add_child(bottom)
 	footer = label(bottom, "Arrows / D-pad   Move       Enter / A   Select", Ink.MUTED, 16)
 	footer.size_flags_horizontal = SIZE_EXPAND_FILL
-	label(bottom, "Esc / B   Back" if back.is_valid() else "ROBOT COMBAT     //     LOCAL PLAY", Ink.MUTED, 16)
+	label(bottom, "Esc / B   Back" if back.is_valid() else "PIT SCHOOL     /     START HERE TO LEARN", Ink.MUTED, 16)
 
 
 func _rule(parent: Control) -> void:
@@ -94,6 +90,7 @@ func space(parent: Control) -> void:
 func action(parent: Control, id: String, title: String, callback: Callable, primary := false) -> Button:
 	var button := Button.new()
 	button.name = id
+	button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	button.text = title
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.custom_minimum_size.y = 46
@@ -103,6 +100,11 @@ func action(parent: Control, id: String, title: String, callback: Callable, prim
 	if primary:
 		button.add_theme_stylebox_override("normal", Ink._box(Ink.AMBER, Ink.AMBER))
 		button.add_theme_stylebox_override("hover", Ink._box(Color("ffda9a"), Ink.TEXT))
+		var focus := Ink._box(Ink.BG, Ink.TEXT, 0)
+		focus.draw_center = false
+		focus.set_border_width_all(2)
+		focus.set_expand_margin_all(3)
+		button.add_theme_stylebox_override("focus", focus)
 		button.add_theme_color_override("font_color", Ink.BG)
 		button.add_theme_color_override("font_focus_color", Ink.BG)
 		button.add_theme_color_override("font_hover_color", Ink.BG)
