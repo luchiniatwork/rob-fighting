@@ -120,3 +120,18 @@ machine paths outside the repository. See the [roadmap](../ROADMAP.md) for accep
   Breakwater 20.00 (50.00 ms), and Switchyard 23.73 (42.14 ms). These are **software-rendered** results,
   not a GPU estimate. A separate headless run measured 0.37, 0.63 and 0.74 ms per simulation step
   respectively, over 360 ticks per matchup. No hardware controller, speaker or native GPU checks yet.
+
+## Release verification
+
+- Independent QA ran from a fresh worktree and verified 37 career bouts, all six titles, a save/reload
+  and a second antweight season. Rendered checks covered Pit school, construction, damage, a split verdict,
+  a three-bout local series ending 2–1, forfeiting and repairing. Six isolated failure scenarios passed.
+- QA reproduced one remaining defect: the career workshop consumed D-pad input at the edge of the deck,
+  and the preset picker was outside the controller focus path. Fixed in `0722a46`. Confirmed at 1280×720
+  with injected controller events that **LB → Right → Right** reaches **Save plan → New build → Test arena**.
+- Added `tests/release_qa.gd`. Won a qualifier while writes were blocked, retried the settlement exactly
+  once, recovered a torn primary file from its backup, repaired parts, and navigated back to the test arena.
+- Exported the committed source tree at `0722a46` with `git archive` into an empty directory. Godot 4.8
+  imported without an existing editor cache. Startup and all **19 suites** passed via `tests/run.sh`.
+- Remaining manual checks: physical gamepads, audible sound quality, and GPU-native frame rates.
+  Gameplay was tested in the Godot runtime, not a platform-specific distribution package.

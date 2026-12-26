@@ -60,7 +60,7 @@ Test adverse outcomes as well as the winning path.
 - [x] Complete all six divisions through the heavyweight title, with returning rivals and records.
 - [x] Expand contracts, parts, weapon options, venues, hazards, and tactical AI.
 - [x] Finish the industrial presentation, feedback, audio, tutorials, and accessibility settings.
-- [ ] Balance builds and finances. Profile matches. Run regression tests from a fresh import.
+- [x] Balance builds and finances. Profile matches. Run regression tests from a fresh import.
 
 **Exit:** Complete a career, revisit a lower class, and play both Free Mode variants.
 Verify the main flows in a rendered build. Record performance conditions and any untested hardware.

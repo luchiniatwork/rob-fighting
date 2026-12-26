@@ -66,7 +66,13 @@ Old two-division saves upgrade on the next transaction. Existing Beetleweight ch
 Pick a starter from **New build**, or start with an empty deck.
 Click a component, then a cell. Right-click to remove. Use **R** to rotate, **G** to change trigger group,
 **Ctrl+Z** to undo, and **V** to change the view. Select a tool post or fork to fit a socket attachment.
-Use **Save** and **Load** with the selected slot. **Test arena** runs the current valid draft without changing it.
+In the sandbox, **Save** and **Load** use the selected slot. In Career, **Save plan** keeps the design
+without buying parts. **Test arena** runs the current valid draft without changing it.
+
+On a controller, **LB** focuses the toolbar and **RB** returns to the deck. In Career, use **LB** then
+**Right** for **New build** and **Right** again for **Test arena**. **Y** saves the plan in Career
+or starts a test in the sandbox.
+
 Try **Split Shift**: hold group 1 to lower the fork and run both saws. Use group 2 for short bursts
 from the flame jet. Saw triggers can be reassigned separately. Give spinners time to reach speed.
 **Deadfall** strikes overhead with a hammer. Hold **Freight Jack**'s trigger to raise the cradle and release to lower it.
@@ -81,7 +87,7 @@ from the flame jet. Saw triggers can be reassigned separately. Give spinners tim
 | Brake | F | M | B |
 
 Use **V** to switch camera modes. **Esc / Y** exits free play, pauses an official bout, or continues from a result.
-In practice only, **Tab / Back** toggles local play and **R / Start** restarts.
+In practice, **Tab / Back** toggles local play. **R / Start** resets practice or a Pit school lesson.
 One gamepad in local play belongs to P2. Two gamepads control separate robots.
 
 Drive close before firing the flipper. Use it again if you land upside down. A wedge works passively.
@@ -108,5 +114,5 @@ without `--fixed-fps`. With `--headless --fixed-fps 60`, the same script measure
 - A knockout ends the bout. At time, three judges vote individually and explain the majority verdict.
 - The match returns a report. Only career management can settle that report against funds and inventory.
 
-See [game design](docs/DESIGN.md) for concrete rules and [AGENTS.md](AGENTS.md) for development conventions.
+See [game design](docs/DESIGN.md) for design intent and possible extensions and [AGENTS.md](AGENTS.md) for development conventions.
 Keep Git history linear on `main`. Integrate tested changes without merge commits.
