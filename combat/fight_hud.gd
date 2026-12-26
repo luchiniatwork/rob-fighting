@@ -5,11 +5,13 @@ const INK := Color("101a28")
 const MUTED := Color("bfd0e1")
 const HOT := Color("ffcb66")
 const TEAM := [Color("55eeff"), Color("ff995a")]
+const ROWS := 6
 
 var _local := false
-var _tools: Array[String] = []
 var _title: Array[Label] = []
 var _tool: Array[Label] = []
+var _alert: Array[Label] = []
+var _until: Array[float] = [0.0, 0.0]
 var _timer: Label
 var _mode: Label
 var _drive: Label
@@ -17,6 +19,11 @@ var _actions: Label
 var _veil: ColorRect
 var _headline: Label
 var _details: Label
+var _columns: Array[Label] = []
+var _summary: Array[Label] = []
+var _rows: Array[Array] = [[], []]
+var _page := 0
+var _paging: Label
 
 
 func _ready() -> void:
@@ -25,36 +32,33 @@ func _ready() -> void:
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_header(screen)
-	_footer(screen)
+	var bar := _panel(screen, INK, -75, 75, true)
+	_drive = _line(bar, 7, 30, 18, Color.WHITE)
+	_actions = _line(bar, 38, 27, 16, MUTED)
 	_result_card(screen)
 
 
 func _header(screen: Control) -> void:
-	var bar := _panel(screen, INK, 0, 82)
+	var bar := _panel(screen, INK, 0, 94)
 	for slot in 2:
 		var group := Control.new()
 		bar.add_child(group)
 		group.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE if not slot else Control.PRESET_RIGHT_WIDE)
-		group.offset_left = -475 if slot else 0
-		group.offset_right = 0 if slot else 475
+		group.offset_left = -548 if slot else 0
+		group.offset_right = 0 if slot else 548
 		var side := HORIZONTAL_ALIGNMENT_RIGHT if slot else HORIZONTAL_ALIGNMENT_LEFT
-		var accent := _panel(group, TEAM[slot], 16, 50)
+		var accent := _panel(group, TEAM[slot], 13, 63)
 		accent.anchor_right = 0
-		accent.offset_left = 449 if slot else 20
+		accent.offset_left = 522 if slot else 20
 		accent.offset_right = accent.offset_left + 6
-		_title.append(_line(group, 7, 36, 26, TEAM[slot], side))
-		_tool.append(_line(group, 42, 26, 17, MUTED, side))
-		var rail := _panel(group, TEAM[slot], 80, 3)
+		_title.append(_line(group, 4, 33, 24, TEAM[slot], side))
+		_tool.append(_line(group, 36, 26, 17, Color.WHITE, side))
+		_alert.append(_line(group, 60, 24, 15, HOT, side))
+		var rail := _panel(group, TEAM[slot], 92, 3)
 		rail.offset_left = 72 if slot else 0
 		rail.offset_right = 0 if slot else -72
-	_timer = _line(bar, 1, 53, 40, Color.WHITE)
-	_mode = _line(bar, 51, 23, 15, HOT)
-
-
-func _footer(screen: Control) -> void:
-	var bar := _panel(screen, INK, -75, 75, true)
-	_drive = _line(bar, 7, 30, 18, Color.WHITE)
-	_actions = _line(bar, 38, 27, 16, MUTED)
+	_timer = _line(bar, 6, 53, 40, Color.WHITE)
+	_mode = _line(bar, 56, 23, 15, HOT)
 
 
 func _result_card(screen: Control) -> void:
@@ -64,15 +68,25 @@ func _result_card(screen: Control) -> void:
 	_veil.add_child(card)
 	card.color = INK
 	card.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	card.offset_left = -330
-	card.offset_right = 330
-	card.offset_top = -148
-	card.offset_bottom = 148
+	card.offset_left = -478
+	card.offset_right = 478
+	card.offset_top = -250
+	card.offset_bottom = 250
 	_panel(card, HOT, 0, 4)
-	_line(card, 19, 28, 17, HOT).text = "B O U T    /    R E S U L T"
-	_headline = _line(card, 50, 50, 33, Color.WHITE)
-	_details = _line(card, 104, 113, 19, MUTED)
-	_line(card, 239, 35, 17, Color.WHITE).text = "R   Rematch      /      TAB   Change mode      /      ESC   Exit"
+	_line(card, 12, 24, 16, HOT).text = "B O U T    /    R E S U L T"
+	_headline = _line(card, 34, 42, 30, Color.WHITE)
+	_details = _line(card, 78, 110, 18, MUTED)
+	_panel(card, Color("223345"), 196, 250)
+	for slot in 2:
+		var column := Control.new()
+		card.add_child(column)
+		column.position = Vector2(478 * slot, 0)
+		column.size = Vector2(478, 500)
+		_summary.append(_line(column, 203, 29, 17, TEAM[slot], HORIZONTAL_ALIGNMENT_LEFT))
+		_columns.append(_line(column, 237, 175, 16, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT))
+		_columns[slot].vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_paging = _line(card, 406, 29, 15, MUTED)
+	_line(card, 452, 36, 17, Color.WHITE).text = "R / Start   Rematch      ·      TAB / Back   Change mode      ·      ESC / Y   Exit"
 
 
 func _panel(parent: Control, color: Color, y: int, height: int, bottom := false) -> ColorRect:
@@ -102,37 +116,93 @@ func _line(parent: Control, y: int, height: int, font_size: int, color: Color,
 	return label
 
 
+func _tag(slot: int) -> String:
+	return "P1" if not slot else ("P2" if _local else "CPU")
+
+
 func begin(specs: Array[RobotSpec], local: bool) -> void:
 	_local = local
 	_veil.hide()
+	_until.fill(0.0)
 	_headline.add_theme_color_override("font_color", Color.WHITE)
 	_mode.text = "LOCAL  VS" if local else "PLAYER  VS  AI"
-	_tools.clear()
 	for slot in 2:
-		var key := "ENTER" if slot else "SPACE"
-		match specs[slot].weapon:
-			&"flipper": _tools.append(key + "  Flip")
-			&"wedge": _tools.append("Wedge passive")
-			_: _tools.append("Drive test")
-		var name_tag := "P1" if not slot else ("P2" if local else "CPU")
-		_title[slot].text = "%s   /   %s" % [name_tag, specs[slot].display_name.to_upper()]
+		_title[slot].text = "%s   /   %s" % [_tag(slot), specs[slot].display_name.to_upper()]
 
 
 func legend(pads: Array[int], steady: bool) -> void:
 	var connected := pads.count(-1) < pads.size()
-	var instructions := "P1   WASD  Drive    %s    F  Brake" % _tools[0]
+	var instructions := "P1   WASD  Drive    SPACE / E  Tools 1/2    F  Brake"
 	if _local:
-		instructions += "       /       P2   Arrows  Drive    %s    M  Brake" % _tools[1]
+		instructions += "      ·      P2   Arrows    ENTER / K  Tools 1/2    M  Brake"
 	if connected:
 		var assignment := "P1 + P2" if pads[0] >= 0 and pads[1] >= 0 else ("P1" if pads[0] >= 0 else "P2")
-		instructions += "     /     %s  Pad: stick · A tool · B brake" % assignment
+		instructions += "     ·     %s  Pad: stick · A/X tools · B brake" % assignment
 	_drive.text = instructions
+	_drive.add_theme_font_size_override("font_size", 16 if connected and _local else 18)
 	var toggle := "Play vs AI" if _local else "Local versus"
-	var view := "Follow camera" if steady else "Steady camera"
+	var view := "Follow camera" if steady else "Steady view / reduce motion"
 	if connected:
 		_actions.text = "TAB / Back   %s         R / Start   Restart         V   %s         ESC / Y   Exit" % [toggle, view]
 	else:
 		_actions.text = "TAB   %s            R   Restart            V   %s            ESC   Exit" % [toggle, view]
+
+
+func feedback(slot: int, target: Fighter, hit: CombatImpact, result: Dictionary) -> void:
+	var text := "Glancing" if hit.glancing else "Direct"
+	if hit.kind == "flame":
+		text = "Heat"
+	else:
+		text += " " + hit.kind
+	if not result.parts.is_empty():
+		var damaged: String = result.parts.front()
+		var part := target.condition.modules[damaged].data
+		text += "   /   " + PartCatalog.PARTS[part.definition].label
+		if not result.broken.is_empty():
+			text += " LOST"
+	_alert[slot].text = text
+	_until[slot] = 1.5
+
+
+func _status(body: Fighter) -> String:
+	var labels := PackedStringArray()
+	if not body.spec.has_layout() and body.spec.weapon == &"wedge":
+		return "WEDGE   /   Passive"
+	if body.spec.weapon == &"flipper":
+		var ramp := body.condition.ramp
+		var ready := "Ready" if body.reloading <= 0 else "%.1f s" % body.reloading
+		if ramp and not ramp.intact():
+			ready = "LOST"
+		elif body.condition.power <= 0.0:
+			ready = "Offline"
+		labels.append("%d  Flipper  %s" % [ramp.data.group if ramp else 1, ready])
+	for item in body.condition.tools:
+		var part := item.data
+		if part.weapon == "flipper":
+			continue
+		if part.function == "arm":
+			labels.append("%d  Arm" % part.group if item.intact() else "Arm LOST")
+			continue
+		var state := "Passive"
+		if not item.intact():
+			state = "LOST"
+		elif body.condition.power <= 0.0 and part.weapon != "wedge":
+			state = "Offline"
+		elif part.weapon == "flame":
+			state = "%.1fs fuel" % item.fuel if item.fuel > 0 else "Empty"
+			if item.cooldown > 0.0 and item.fuel > 0.0:
+				state = "Cool %.1fs" % item.cooldown
+		elif part.weapon != "wedge":
+			state = "%d%%" % roundi(item.spin * 100.0)
+		var name_tag := "Wedge" if part.weapon == "wedge" else "%d  %s" % [part.group, part.weapon.capitalize()]
+		labels.append("%s %s" % [name_tag, state])
+	var distinct := PackedStringArray()
+	for label in labels:
+		var repeats := labels.count(label)
+		var line := label if repeats == 1 else "%s ×%d" % [label, repeats]
+		if line not in distinct:
+			distinct.append(line)
+	return "  ·  ".join(distinct)
 
 
 func refresh(seconds: float, fighters: Array[Fighter], counts: Array[float]) -> void:
@@ -140,24 +210,34 @@ func refresh(seconds: float, fighters: Array[Fighter], counts: Array[float]) -> 
 	_timer.text = "%d:%02d" % [remaining / 60, remaining % 60]
 	for slot in 2:
 		var body := fighters[slot]
-		var text := "WEDGE   /   Passive"
-		if body.spec.weapon == &"flipper":
-			text = "FLIPPER   /   Ready" if body.reloading <= 0 else "FLIPPER   /   %.1f s" % body.reloading
-		elif body.spec.weapon != &"wedge":
-			text = body.spec.weapon.to_upper() + "   /   Drive test only"
-		var counting := counts[slot] >= 0.35
-		if counting:
-			text = "COUNT OUT   /   %d s" % ceili(CombatMatch.COUNT - counts[slot])
-			if body.spec.weapon == &"flipper" and body.reloading <= 0:
-				text += "   ·   Tool to self-right"
-		_tool[slot].text = text
-		var color: Color = HOT if counting else MUTED
-		if _tool[slot].get_theme_color("font_color") != color:
-			_tool[slot].add_theme_color_override("font_color", color)
+		var state := body.condition
+		_tool[slot].text = _status(body)
+		_until[slot] -= get_physics_process_delta_time()
+		var status := ""
+		if not state.control:
+			status = "Control lost"
+		elif state.power <= 0.0:
+			status = "No power"
+		elif not state.can_drive():
+			status = "Drive lost"
+		elif counts[slot] >= 0.35 and body.spec.weapon == &"flipper" and (not state.ramp or state.ramp.intact()):
+			status = "Use flipper to self-right"
+		elif counts[slot] >= 0.35:
+			status = "No traction"
+		elif _until[slot] > 0.0:
+			continue
+		elif state.drive.x <= 0 or state.drive.y <= 0:
+			status = "Left drive lost" if state.drive.x <= 0 else "Right drive lost"
+		elif state.power < 1.0:
+			status = "Power limited to %d%%" % roundi(state.power * 100.0)
+		if counts[slot] >= 0.35:
+			status = "COUNT OUT   %d s    /    %s" % [ceili(CombatMatch.COUNT - counts[slot]), status]
+		_alert[slot].text = status
 
 
 func show_result(report: Dictionary) -> void:
 	_veil.show()
+	_damage(report)
 	if report.winner < 0:
 		_headline.text = "DOUBLE KNOCKOUT"
 		_details.text = "Both robots were counted out. Draw."
@@ -171,5 +251,38 @@ func show_result(report: Dictionary) -> void:
 		var lines := PackedStringArray()
 		for ballot: Dictionary in report.ballots:
 			votes += int(ballot.vote == slot)
-			lines.append("%s   /   %s   ·   %s" % [ballot.judge, _title[ballot.vote].text.get_slice(" ", 0), ballot.reason])
-		_details.text = "Time   /   Decision   %d – %d\n" % [votes, 3 - votes] + "\n".join(lines)
+			lines.append("%s   /   %s   ·   %s" % [ballot.judge, _tag(ballot.vote), ballot.reason])
+		var verdict := "UNANIMOUS" if votes == 3 else "SPLIT"
+		_details.text = "%s   /   Decision   %d – %d\n" % [verdict, votes, 3 - votes] + "\n".join(lines)
+
+
+func _damage(report: Dictionary) -> void:
+	for slot in 2:
+		_rows[slot].clear()
+		var lost := 0
+		for id in report.damage[slot]:
+			var part: Dictionary = report.damage[slot][id]
+			if part.damage <= 0.0 and not part.lost:
+				continue
+			var label: String = PartCatalog.PARTS[part.definition].label
+			var state := "%d%% hit" % ceili(100.0 * part.damage / part.armor)
+			var cause: String = part.last_hit
+			if part.lost:
+				lost += 1
+				state = "LOST"
+				if part.disabled_by != "":
+					cause = "mount " + part.disabled_by
+			_rows[slot].append("%s   %s   /   %s · %s" % [id, label, state, cause])
+		_summary[slot].text = "%s    DAMAGE   /   %d affected    ·    %d lost" % [_tag(slot), _rows[slot].size(), lost]
+		if _rows[slot].is_empty():
+			_rows[slot].append("No component damage")
+	_page = 0
+	page(0)
+
+
+func page(change: int) -> void:
+	var pages := ceili(float(maxi(_rows[0].size(), _rows[1].size())) / ROWS)
+	_page = posmod(_page + change, pages)
+	for slot in 2:
+		_columns[slot].text = "\n".join(_rows[slot].slice(_page * ROWS, (_page + 1) * ROWS))
+	_paging.text = "" if pages == 1 else "Left / Right   ·   Damage page %d of %d" % [_page + 1, pages]

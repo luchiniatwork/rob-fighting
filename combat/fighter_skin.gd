@@ -5,6 +5,10 @@ const Metal = preload("res://combat/metal.gd")
 const COLORS := [Color("00b3d5"), Color("f87122")]
 
 var _fighter: Fighter
+var reduced_motion := false
+var _scorched: Dictionary = {}
+var _burn := Metal.paint(Color("491f19"), 0.22)
+var _fracture := Metal.paint(Color("ff8827"), 0.12, 0.65)
 var layout: RobotVisuals
 var _blade: Node3D
 var _rest_angle := 0.0
@@ -28,6 +32,8 @@ func build(body: Fighter, slot: int) -> void:
 				var hub: Node3D = layout.by_id[part.id].get_node("Hub")
 				hub.position.y = 0.25 - body.spec.hull_size.y * 0.5 - Fighter.CLEARANCE
 				_wheels.append(hub)
+			if part.weapon == "flame":
+				_jet(layout.by_id[part.id], body.condition.modules[part.id])
 			if part.weapon == "flipper":
 				_blade = layout.by_id[part.id].get_node("Blade")
 				_rest_angle = _blade.rotation.x
@@ -107,7 +113,58 @@ func _slope(points: PackedVector3Array) -> ArrayMesh:
 	return surface.commit()
 
 
+func _jet(parent: Node3D, item: RobotCondition.Module) -> void:
+	var plume := Node3D.new()
+	plume.name = "Jet"
+	parent.add_child(plume)
+	plume.transform = RobotWeapons.nozzle(item)
+	plume.hide()
+	for scale_factor in [1.0, 0.73, 0.48]:
+		var length: float = RobotWeapons.REACH * scale_factor
+		var cone := CylinderMesh.new()
+		cone.top_radius = 0.035
+		cone.bottom_radius = length * RobotWeapons.SPREAD * scale_factor
+		cone.height = length
+		var color := Color("ff531560") if scale_factor == 1.0 else Color("ffb62d98")
+		if scale_factor < 0.5:
+			color = Color("fff4a3dd")
+		var heat := Metal.paint(color, 0.0, 0.65)
+		heat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		heat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		var shell := Metal.place(plume, cone, Vector3.FORWARD * length * 0.5, heat)
+		shell.rotation.x = PI * 0.5
+		shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _sync_modules(delta: float) -> void:
+	var condition := _fighter.condition
+	for item in condition.modules.values():
+		var part: Dictionary = item.data
+		var node := layout.by_id[part.id]
+		node.visible = item.intact()
+		if not node.visible:
+			continue
+		if item.integrity() < 0.85 and not _scorched.has(part.id):
+			_scorched[part.id] = true
+			var top: Vector3 = Vector3.UP * (part.size.y * 0.5 + 0.03)
+			Metal.box(node, Vector3(0.14, 0.02, 0.13), top, _burn).rotation.y = 0.4
+			Metal.box(node, Vector3(0.028, 0.025, 0.18), top, _fracture).rotation.y = -0.65
+		if part.parent != "":
+			node.transform = condition.modules[part.parent].pose.affine_inverse() * item.pose
+		if part.weapon == "flame":
+			node.get_node("Jet").visible = item.firing
+		elif part.weapon in RobotWeapons.ROTOR_SPEED:
+			var rotor: Node3D = node.get_node("Rotor")
+			var axis := Vector3.RIGHT if part.weapon == "vertical" else Vector3.UP
+			if reduced_motion:
+				rotor.rotate_object_local(axis, delta * 4.5 * item.spin)
+			else:
+				rotor.basis = Basis(axis, item.angle)
+
+
 func _process(delta: float) -> void:
+	if layout:
+		_sync_modules(0.0 if _fighter.freeze else delta)
 	var spin := _fighter.global_basis.z.dot(_fighter.linear_velocity) * delta / _fighter.tyre_radius
 	for wheel in _wheels:
 		if layout:

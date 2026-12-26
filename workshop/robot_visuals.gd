@@ -56,20 +56,27 @@ func _detail(node: Node3D, part: Dictionary) -> void:
 			var radius := minf(size.x, size.z) / 2.0
 			if part.definition == "horizontal":
 				_box(node, Vector3(0, -0.09, 0), Vector3(size.x, 0.2, size.z), DARK)
-				_box(node, Vector3(0, 0.02, 0), Vector3(size.x, 0.10, 0.14), _paint)
-			_cylinder(node, Vector3.ZERO, radius * 0.84, 0.06, STEEL)
+			var rotor := _rotor(node, part)
+			if part.definition == "horizontal":
+				_box(rotor, Vector3(0, 0.02, 0), Vector3(size.x, 0.10, 0.14), _paint)
+				for side in [-1, 1]:
+					_box(rotor, Vector3(side * 0.478, 0.025, 0), Vector3(0.12, 0.105, 0.16), LIGHT)
+			_cylinder(rotor, Vector3.ZERO, radius * 0.84, 0.06, STEEL)
 			for i in 14:
 				var angle := i * TAU / 14.0
 				var pos := Vector3.FORWARD.rotated(Vector3.UP, angle) * radius * 0.86
-				_box(node, pos, Vector3(0.045, 0.055, 0.068), LIGHT).rotation.y = angle - 0.4
-			_cylinder(node, Vector3(0, 0.045, 0), radius * 0.46, 0.05, _paint)
-			_cylinder(node, Vector3(0, 0.07, 0), radius * 0.20, 0.018, DARK)
+				_box(rotor, pos, Vector3(0.045, 0.055, 0.068), LIGHT).rotation.y = angle - 0.4
+			_cylinder(rotor, Vector3(0, 0.045, 0), radius * 0.46, 0.05, _paint)
+			_cylinder(rotor, Vector3(0, 0.07, 0), radius * 0.20, 0.018, DARK)
+			_box(rotor, Vector3(radius * 0.52, 0.043, 0), Vector3(0.066, 0.024, 0.048), LIGHT)
 		"vertical":
-			_cylinder(node, Vector3.ZERO, top * 0.81, size.x, GUNMETAL).rotation.z = PI / 2.0
+			var rotor := _rotor(node, part)
+			_box(node, Vector3(0, -0.045, 0.11), Vector3(size.x, 0.24, 0.29), DARK)
+			_cylinder(rotor, Vector3.ZERO, top * 0.81, size.x, GUNMETAL).rotation.z = PI / 2.0
 			for i in 8:
 				var angle := i * TAU / 8
 				var pos := Vector3.UP.rotated(Vector3.RIGHT, angle) * top * 0.86
-				_box(node, pos, Vector3(size.x, 0.064, 0.085), _paint).rotation.x = angle
+				_box(rotor, pos, Vector3(size.x, 0.064, 0.085), _paint).rotation.x = angle
 		"flame":
 			_cylinder(node, Vector3.ZERO, 0.074, size.z, DARK).rotation.x = PI / 2.0
 			for z in [-0.17, -0.11, -0.05, 0.11]:
@@ -111,6 +118,14 @@ func _detail(node: Node3D, part: Dictionary) -> void:
 				_box(node, Vector3(0, top + 0.009, 0), Vector3(size.x - 0.08, 0.02, 0.07), _paint if armor else STEEL)
 			for side in [-1, 1]:
 				_cylinder(node, Vector3(side * (size.x / 2.0 - 0.046), top + 0.01, side * (size.z / 2.0 - 0.045)), 0.019, 0.016, LIGHT)
+
+
+func _rotor(parent: Node3D, part: Dictionary) -> Node3D:
+	var rotor := Node3D.new()
+	rotor.name = "Rotor"
+	rotor.position.z = PartCatalog.PARTS[part.definition].get("rotor_z", 0.0)
+	parent.add_child(rotor)
+	return rotor
 
 
 func _wheel(node: Node3D, size: Vector3) -> void:

@@ -8,7 +8,8 @@ var _reverse_time := 0.0
 func command(driver: Fighter, opponent: Fighter, delta: float) -> CombatCommand:
 	var result := CombatCommand.new()
 	if not driver.mobile:
-		result.primary = driver.global_basis.y.y < 0.0
+		if driver.global_basis.y.y < 0.0:
+			result.trigger(driver.condition.ramp.data.group if driver.condition.ramp else 1)
 		return result
 
 	var offset := opponent.global_position - driver.global_position
@@ -24,7 +25,25 @@ func command(driver: Fighter, opponent: Fighter, delta: float) -> CombatCommand:
 	var bearing := atan2(local.x, -local.z)
 	result.steering = clampf(bearing * 2.4, -1.0, 1.0)
 	result.throttle = clampf(1.3 - absf(bearing), 0.0, 1.0)
-	result.primary = absf(bearing) < 0.45 and offset.length() < reach + 0.18
+	var in_range := absf(bearing) < 0.45 and offset.length() < reach + 0.18
+	if not driver.spec.has_layout():
+		result.primary = in_range
+	for item in driver.condition.tools:
+		if not item.intact():
+			continue
+		var pose := driver.global_transform * item.pose
+		var aim := pose.affine_inverse() * opponent.global_position
+		match item.data.weapon:
+			"flipper":
+				if in_range:
+					result.trigger(item.data.group)
+			"flame":
+				if aim.z < 0 and -aim.z < RobotWeapons.REACH + 0.9 and absf(aim.x) < 0.85:
+					result.trigger(item.data.group)
+			"horizontal", "vertical", "saw", "":
+				# Spin up during approach; the arm and each child can be wired separately.
+				if aim.z < 0 and absf(aim.x) < 2.0 and offset.length() < 9.0:
+					result.trigger(item.data.group)
 
 	if result.throttle > 0.5 and driver.linear_velocity.length() < 0.65:
 		_stuck_time += delta

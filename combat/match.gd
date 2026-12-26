@@ -4,6 +4,7 @@ extends Node3D
 ## Reports are per-round values, independent of the host and of career state.
 signal finished(report: Dictionary)
 signal exit_requested
+signal impact(attacker: int, hit: CombatImpact, result: Dictionary)
 
 const DURATION := 180.0
 const COUNT := 10.0
@@ -17,6 +18,8 @@ var report: Dictionary = {}
 var _specs: Array[RobotSpec] = []
 var _ai: ArenaDriver
 var _score: BoutScore
+var effects := ImpactEffects.new()
+var _skins: Array[FighterSkin] = []
 
 @onready var camera: FightCamera = $Camera
 @onready var _hud: FightHud = $HUD
@@ -29,13 +32,9 @@ func configure(left: RobotSpec, right: RobotSpec, local_versus: bool = false) ->
 
 func _ready() -> void:
 	if _specs.is_empty():
-		var left := RobotSpec.new()
-		left.display_name = "Kickback"
-		var right := RobotSpec.new()
-		right.display_name = "Anvil"
-		right.hull_size = Vector3(1.83, 0.52, 1.76)
-		right.weapon = &"wedge"
-		configure(left, right)
+		configure(RobotAssembly.build(RobotBlueprint.starter("flipper")),
+			RobotAssembly.build(RobotBlueprint.starter("wedge")))
+	add_child(effects)
 	Input.joy_connection_changed.connect(_pad_changed)
 	controls.assign(Input.get_connected_joypads(), local_versus)
 	restart()
@@ -45,6 +44,8 @@ func restart() -> void:
 	for body in fighters:
 		body.free()
 	fighters.clear()
+	_skins.clear()
+	effects.clear()
 	for slot in 2:
 		var body := Fighter.new()
 		body.assemble(_specs[slot])
@@ -52,9 +53,11 @@ func restart() -> void:
 		body.position = _spawn(slot)
 		body.rotation.y = -PI * 0.5 + slot * PI
 		add_child(body)
+		body.remember_motion()
 		var skin := FighterSkin.new()
 		body.add_child(skin)
 		skin.build(body, slot)
+		_skins.append(skin)
 		fighters.append(body)
 		immobilized[slot] = 0.0
 	time_left = DURATION
@@ -82,6 +85,9 @@ func _pad_changed(device: int, connected: bool) -> void:
 
 func _update_legend() -> void:
 	_hud.legend(controls.pads, camera.reduced_motion)
+	effects.reduced_motion = camera.reduced_motion
+	for skin in _skins:
+		skin.reduced_motion = camera.reduced_motion
 
 
 func _notification(what: int) -> void:
@@ -101,7 +107,11 @@ func _input(event: InputEvent) -> void:
 		key = event.physical_keycode if event.physical_keycode else event.keycode
 	elif event is InputEventJoypadButton and event.device in controls.pads:
 		button = event.button_index
-	if key == KEY_R or button == JOY_BUTTON_START:
+	if not report.is_empty() and (key == KEY_RIGHT or button == JOY_BUTTON_DPAD_RIGHT):
+		_hud.page(1)
+	elif not report.is_empty() and (key == KEY_LEFT or button == JOY_BUTTON_DPAD_LEFT):
+		_hud.page(-1)
+	elif key == KEY_R or button == JOY_BUTTON_START:
 		restart()
 	elif key == KEY_TAB or button == JOY_BUTTON_BACK:
 		local_versus = not local_versus
@@ -134,6 +144,21 @@ func _physics_process(delta: float) -> void:
 		else:
 			body.command = controls.command(slot)
 		body.advance_tool(delta)
+	# Sample both attacks before a broken module can suppress a simultaneous hit.
+	var contacts := [fighters[0].impacts(fighters[1], delta), fighters[1].impacts(fighters[0], delta)]
+	for slot in 2:
+		var body := fighters[slot]
+		for hit: CombatImpact in contacts[slot]:
+			var result := fighters[1 - slot].receive(hit)
+			if not hit.impulse.is_zero_approx():
+				body.apply_impulse(-0.32 * hit.impulse, (hit.point - body.global_position).limit_length(1.0))
+			_score.record(slot, hit, result)
+			effects.burst(hit, not result.broken.is_empty())
+			_hud.feedback(1 - slot, fighters[1 - slot], hit, result)
+			impact.emit(slot, hit, result)
+	for slot in 2:
+		var body := fighters[slot]
+		body.remember_motion()
 		immobilized[slot] = 0.0 if body.mobile else immobilized[slot] + delta
 
 	_score.track(fighters, delta)
@@ -179,6 +204,7 @@ func _recover(slot: int) -> void:
 	body.rotation = Vector3.UP * (-PI * 0.5 + slot * PI)
 	body.linear_velocity = Vector3.ZERO
 	body.angular_velocity = Vector3.ZERO
+	body.remember_motion()
 	immobilized[slot] = 0.0
 
 
@@ -191,6 +217,8 @@ func _finish(winner: int, method: String, ballots: Array[Dictionary] = []) -> vo
 		"elapsed": DURATION - time_left,
 		"ballots": ballots,
 		"local_versus": local_versus,
+		"damage": [fighters[0].condition.snapshot(), fighters[1].condition.snapshot()],
+		"metrics": _score.metrics.duplicate(true),
 	}
 	_hud.show_result(report)
 	finished.emit(report.duplicate(true))

@@ -41,3 +41,16 @@ machine paths outside the repository. See the [roadmap](../ROADMAP.md) for accep
   Measured reverse speed was about 7.5 m/s (armored flipper) vs 9.7 m/s (sprint wedge).
 - Inspected rendered workshop, practice, and launch frames at 1280×720. The editor also passed
   an independent 1024×768 run. The advanced weapons have placement and visuals; Phase 3 adds their effects.
+
+## Phase 3 — Damage, weapons, and judging
+
+- Integrated component condition, directional armor hits, reduced steering and power, lost mounts and
+  attachments, two trigger groups, articulated saws, flame exposure and cooldown, and spinner sweeps.
+  Sparks and cosmetic scrap signal impacts. Detached parts do not become additional physics bodies.
+- The three ballots prioritize damage, aggression, and control respectively. The results screen explains
+  each vote, including secondary criteria or a shared neutral draw for an exact tie. The report now carries
+  damage by robot and part ID, plus each robot's match metrics. Practice discards all wear on return.
+- All six suites passed on main, including the new damage suite. Rendered a 960×540 match sequence
+  with Xvfb and inspected the twin saws hitting a battery, the heat cone, and a 2–1 verdict.
+  The implementation run also covered 1280×720 and 960×720. Audio used a dummy driver.
+  Physical sound quality and controller hardware remain unverified.

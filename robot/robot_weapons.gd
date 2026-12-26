@@ -1,0 +1,197 @@
+class_name RobotWeapons
+extends RefCounted
+## Physical poses are hull-local. The skin consumes these exact actuator poses;
+## combat never queries a render frame, an animation player or a monitor area.
+const REACH := 1.85
+const SPREAD := 0.32
+const MAX_BURST := 1.6
+const COOLING := 2.4
+const HOT_AFTER := 0.2
+const ARC_STEP := 0.32
+const ROTOR_SPEED := {"saw": 107.0, "vertical": 85.0, "horizontal": 65.0}
+
+
+static func advance(body: Fighter, delta: float) -> void:
+	var condition := body.condition
+	for item in condition.tools:
+		var part := item.data
+		var held := body.command.held(part.group)
+		var power := condition.power * item.integrity()
+		item.previous_pose = item.pose
+		item.pose = part.transform
+		item.cooldown = maxf(0.0, item.cooldown - delta)
+		if power <= 0.0:
+			continue
+		if part.function == "arm":
+			item.stroke = move_toward(item.stroke, float(held), delta * 3.2 * power)
+			var pivot: Vector3 = Vector3.BACK * part.size.z * 0.5
+			var turn := Basis(Vector3.RIGHT, -0.39 * item.stroke)
+			item.pose = item.pose * Transform3D(turn, pivot - turn * pivot)
+			continue
+		if part.parent != "":
+			var parent := condition.modules[part.parent]
+			item.pose = parent.pose * parent.data.transform.affine_inverse() * part.transform
+			if part.weapon == "saw" and parent.data.function != "arm":
+				item.stroke = move_toward(item.stroke, float(held), delta * 4.0 * power)
+				item.pose.origin.y -= item.stroke * 0.18
+		if part.weapon == "flame":
+			_fire(item, held, delta)
+		elif ROTOR_SPEED.has(part.weapon):
+			var windup := 0.32 if part.weapon == "saw" else 1.12
+			var change := power / windup if held else 1.7
+			item.spin = move_toward(item.spin, sqrt(power) if held else 0.0, delta * change)
+			item.rotation_step = item.spin * ROTOR_SPEED[part.weapon] * delta
+			item.angle = fposmod(item.angle + item.rotation_step, TAU)
+
+
+static func _fire(item: RobotCondition.Module, held: bool, delta: float) -> void:
+	item.firing = held and item.cooldown <= 0.0 and item.fuel > 0.0
+	if not item.firing:
+		item.burst = maxf(0.0, item.burst - delta * 0.65)
+		return
+	item.burst += delta
+	item.fuel = maxf(0.0, item.fuel - delta)
+	if item.burst >= MAX_BURST or item.fuel <= 0.0:
+		item.cooldown = COOLING
+
+
+static func contacts(body: Fighter, rival: Fighter, delta: float) -> Array[CombatImpact]:
+	var hits: Array[CombatImpact] = []
+	if body.condition.tools.is_empty() or (body.condition.tools.size() == 1 and body.condition.ramp):
+		return hits
+	var now := rival.global_transform.affine_inverse() * body.global_transform
+	var before := rival.last_transform.affine_inverse() * body.last_transform
+	# Cull only if the entire relative path misses the combined reaches.
+	var path := now.origin - before.origin
+	var nearest := clampf(-before.origin.dot(path) / maxf(0.00001, path.length_squared()), 0.0, 1.0)
+	var close := (before.origin + path * nearest).length_squared() < 36.0
+	var boxes: Array[AABB] = []
+	if close:
+		for module in rival.condition.modules.values():
+			if module.intact():
+				boxes.append(module.bounds())
+		if not rival.spec.has_layout():
+			boxes.append(AABB(-rival.spec.hull_size * 0.5, rival.spec.hull_size))
+	for item in body.condition.tools:
+		if not item.intact():
+			continue
+		var hit: CombatImpact
+		if item.data.weapon == "flame":
+			hit = _heat(item, now * item.pose, rival, boxes, delta)
+		elif close and item.spin > 0.32 and item.cooldown <= 0.0:
+			var contact: Variant = _sweep(item, before * item.previous_pose, now * item.pose, boxes)
+			if contact != null:
+				hit = _cut(item, body, rival, contact)
+		if hit:
+			item.hits += 1
+			hits.append(hit)
+	return hits
+
+
+static func nozzle(item: RobotCondition.Module) -> Transform3D:
+	return Transform3D(Basis(Vector3.RIGHT, -0.16), Vector3.FORWARD * item.data.size.z * 0.5)
+
+
+static func _heat(item: RobotCondition.Module, pose: Transform3D, rival: Fighter,
+		boxes: Array[AABB], delta: float) -> CombatImpact:
+	var jet := pose * nozzle(item)
+	var contact := Vector3.ZERO
+	var depth := INF
+	if item.firing:
+		# Cross sections of the visible cone, clipped to the target volumes.
+		for step in range(1, 25):
+			var distance := REACH * step / 24.0
+			var axis := jet.origin - jet.basis.z * distance
+			for box in boxes:
+				var point := axis.clamp(box.position, box.end)
+				var offset := point - jet.origin
+				var along := -offset.dot(jet.basis.z)
+				if along <= 0 or along > REACH or along >= depth:
+					continue
+				if offset.slide(jet.basis.z).length() <= along * SPREAD + 0.035:
+					depth = along
+					contact = point
+	item.tick = maxf(0.0, item.tick - delta)
+	if depth == INF:
+		item.exposure = maxf(0.0, item.exposure - delta * 2.0)
+		return null
+	item.exposure = minf(1.0, item.exposure + delta)
+	if item.exposure < HOT_AFTER or item.tick > 0.0:
+		return null
+	item.tick = 0.13
+	var strength := (2.0 + 3.0 * item.exposure) * (1.0 - 0.3 * depth / REACH)
+	return CombatImpact.new("flame", rival.to_global(contact), rival.global_basis * -jet.basis.z,
+		strength, Vector3.ZERO, item.data.id)
+
+
+# Trace individual teeth in rival space, including both chassis' travel, arm
+# motion and the actual angular distance (not the shortest wrapped angle).
+# The largest bar chord misses its arc by < 7 mm at this subdivision.
+static func _sweep(item: RobotCondition.Module, before: Transform3D, now: Transform3D,
+		boxes: Array[AABB]) -> Variant:
+	var kind: String = item.data.weapon
+	var teeth := 2 if kind == "horizontal" else 8
+	var axis := Vector3.RIGHT if kind == "vertical" else Vector3.UP
+	var steps := maxi(1, ceili(item.rotation_step / ARC_STEP))
+	var radius: float = item.data.size.x * 0.5
+	if kind == "vertical":
+		radius = item.data.size.y * 0.5
+	# A section has two cutting ends on the bar, three lanes on the drum,
+	# or a ring of perimeter teeth on the saw. Sample the bar's inner edge too.
+	var edges: Array[Vector3] = []
+	for i in teeth:
+		var angle := TAU * i / teeth
+		if kind == "vertical":
+			for x in [-0.21, 0.0, 0.21]:
+				edges.append(Vector3(x, radius, 0).rotated(axis, angle))
+		elif kind == "horizontal":
+			for fraction in [0.45, 0.72, 1.0]:
+				edges.append(Vector3.RIGHT.rotated(axis, angle) * radius * fraction)
+		else:
+			edges.append(Vector3.FORWARD.rotated(axis, angle) * radius)
+	var hub := Vector3.BACK * float(PartCatalog.PARTS[kind].get("rotor_z", 0.0))
+	before = before.translated_local(hub)
+	now = now.translated_local(hub)
+	var previous := before.rotated_local(axis, item.angle - item.rotation_step)
+	for step in range(1, steps + 1):
+		var t := float(step) / steps
+		var next := before.interpolate_with(now, t).rotated_local(axis, item.angle - item.rotation_step * (1.0 - t))
+		for edge in edges:
+			var start := previous * edge
+			var end := next * edge
+			var closest := INF
+			var contact: Variant = null
+			for box in boxes:
+				var entry: Variant = box.grow(0.04).intersects_segment(start, end)
+				if entry != null and start.distance_squared_to(entry) < closest:
+					closest = start.distance_squared_to(entry)
+					contact = entry
+			if contact != null:
+				return contact
+		previous = next
+	return null
+
+
+static func _cut(item: RobotCondition.Module, body: Fighter, rival: Fighter,
+		contact: Vector3) -> CombatImpact:
+	var kind: String = item.data.weapon
+	var point := rival.to_global(contact)
+	var pose := body.global_transform * item.pose
+	var direction := -pose.basis.z
+	var energy := item.spin * item.spin
+	var damage := 8.5
+	var kick := direction * 0.16
+	item.cooldown = 0.14
+	if kind == "horizontal":
+		var center := pose * Vector3(0, 0, PartCatalog.PARTS[kind].rotor_z)
+		var tangent := pose.basis.y.cross(point - center).normalized()
+		kick = direction * 3.0 + tangent * 3.9 + Vector3.UP * 1.4
+		damage = 52.0
+	elif kind == "vertical":
+		kick = direction * 2.8 + pose.basis.y * 4.8
+		damage = 43.0
+	if kind != "saw":
+		item.spin *= 0.43
+		item.cooldown = 0.32
+	return CombatImpact.new(kind, point, direction, damage * energy,
+		kick * body.mass * energy, item.data.id)

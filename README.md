@@ -20,12 +20,14 @@ The game opens in the workshop. Pick a starter from **New build**, or start with
 Click a component, then a cell. Right-click to remove. Use **R** to rotate, **G** to change trigger group,
 **Ctrl+Z** to undo, and **V** to change the view. Select a tool post or fork to fit a socket attachment.
 Use **Save** and **Load** with the selected slot. **Test arena** runs the current valid draft without changing it.
-The flipper and wedge are functional. Saws, spinners, and flame are drive-test builds until Phase 3.
+Try **Split Shift**: hold group 1 to lower the fork and run both saws. Use group 2 for short bursts
+from the flame jet. Saw triggers can be reassigned separately. Give spinners time to reach speed.
 
 | Action | P1 | P2 (local) | Gamepad |
 | --- | --- | --- | --- |
 | Drive and steer | WASD | Arrows | Left stick or D-pad |
-| Use tool | Space | Enter | A |
+| Tool group 1 | Space | Enter | A |
+| Tool group 2 | E | K | X |
 | Brake | F | M | B |
 
 Use **Tab** (Back) for local versus, **R** (Start) to restart, **V** for a steady camera, and **Esc** (Y) to return to the editor.
@@ -33,6 +35,7 @@ One gamepad in local play belongs to P2. Two gamepads control separate robots.
 
 Drive close before firing the flipper. Use it again if you land upside down. A wedge works passively.
 An overturned robot has 10 seconds to recover. Three judges decide if time runs out.
+Use **Left/Right** on the results screen to page through damaged parts and lost attachments.
 
 On Linux, run `tests/run.sh` for a headless import, startup check, and isolated gameplay suites.
 Set `GODOT` to an absolute executable path if necessary. Use disposable save directories for persistence tests.

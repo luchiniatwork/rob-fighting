@@ -21,6 +21,7 @@ func _run() -> void:
 	print("Measured reverse speeds: %.2f / %.2f m/s" % [flipper, wedge])
 	_check(wedge > flipper + 0.5, "sprint wedge outpaces the armored flipper")
 	await _launch()
+	await _armed_build()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://workshop_1.json"))
 	host.free()
 	print("Practice: %d failed" % failed)
@@ -82,3 +83,29 @@ func _launch() -> void:
 		await _capture("practice-strike")
 	_tap(KEY_ESCAPE)
 	await _wait(3)
+
+
+func _armed_build() -> void:
+	var editor := host.workshop
+	editor.ui.preset.item_selected.emit(3)
+	var before := editor.get_blueprint().to_dict()
+	_click(editor.ui.save)
+	_click(editor.ui.test)
+	bout = host.bout
+	_key(KEY_SPACE)
+	await _wait(24)
+	_key(KEY_E)
+	await _wait(37)
+	if capture:
+		await _capture("practice-tools")
+	await _wait(35)
+	_key(KEY_E, false)
+	_key(KEY_SPACE, false)
+	bout.time_left = 0.03
+	await _wait(4)
+	_check(bout.report.metrics[0].weapon_hits > 0 and bout.report.metrics[0].damage > 0.0,
+		"Split Shift attacks an approaching CPU in the workshop's real Test arena")
+	_tap(KEY_ESCAPE)
+	await _wait(3)
+	_check(editor.visible and editor.get_blueprint().to_dict() == before and BlueprintStore.load_slot(1).to_dict() == before,
+		"exiting a damaging bout preserves both draft and saved slot")
