@@ -13,7 +13,8 @@ const PAD := [
 
 var pads: Array[int] = [-1, -1]
 var _keys: Dictionary = {}
-var _trigger: Array[bool] = [false, false]
+var _key_trigger: Array[bool] = [false, false]
+var _pad_trigger: Array[bool] = [false, false]
 var _buttons: Array[Dictionary] = [{}, {}]
 var _sticks: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
 
@@ -31,10 +32,16 @@ func assign(devices: Array[int], local: bool) -> void:
 			pads[1] = devices[1]
 
 
+# Rematches discard single taps, not held controls or device ownership.
+func clear_taps() -> void:
+	_key_trigger.fill(false)
+	_pad_trigger.fill(false)
+
+
 func clear() -> void:
 	_keys.clear()
+	clear_taps()
 	for slot in 2:
-		_trigger[slot] = false
 		_buttons[slot].clear()
 		_sticks[slot] = Vector2.ZERO
 
@@ -51,7 +58,7 @@ func connect_pad(device: int, local: bool) -> void:
 func disconnect_pad(device: int) -> void:
 	var slot := pads.find(device)
 	if slot >= 0:
-		_trigger[slot] = false
+		_pad_trigger[slot] = false
 		_buttons[slot].clear()
 		_sticks[slot] = Vector2.ZERO
 		pads[slot] = -1
@@ -65,7 +72,7 @@ func handle(event: InputEvent) -> void:
 		if event.pressed and not event.echo:
 			for player in 2:
 				if code == KEYS[player][4]:
-					_trigger[player] = true
+					_key_trigger[player] = true
 		return
 	var slot := pads.find(event.device)
 	if slot < 0 or event.device < 0:
@@ -73,7 +80,7 @@ func handle(event: InputEvent) -> void:
 	if event is InputEventJoypadButton:
 		_buttons[slot][event.button_index] = event.pressed
 		if event.button_index == JOY_BUTTON_A and event.pressed:
-			_trigger[slot] = true
+			_pad_trigger[slot] = true
 	elif event is InputEventJoypadMotion:
 		if event.axis == JOY_AXIS_LEFT_X:
 			_sticks[slot].x = _deadzone(event.axis_value)
@@ -89,8 +96,9 @@ func command(slot: int) -> CombatCommand:
 	)
 	result.throttle = clampf(-digital.y - _sticks[slot].y, -1.0, 1.0)
 	result.steering = clampf(digital.x + _sticks[slot].x, -1.0, 1.0)
-	result.primary = _trigger[slot] or _strength(slot, 4) > 0.0
-	_trigger[slot] = false
+	result.primary = _key_trigger[slot] or _pad_trigger[slot] or _strength(slot, 4) > 0.0
+	_key_trigger[slot] = false
+	_pad_trigger[slot] = false
 	result.brake = _strength(slot, 5) > 0.0
 	return result
 

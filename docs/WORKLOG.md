@@ -20,3 +20,9 @@ machine paths outside the repository. See the [roadmap](../ROADMAP.md) for accep
   Xvfb and Mesa llvmpipe rendered six states; inspected the start, mid-flip, and decision screens.
   A V-Sync warning is expected on this software display. Gamepad events were simulated, not hardware-tested.
 - The impact judge currently scores disabling hits. Phase 3 will use damage to individual parts.
+- Independent QA played an AI knockout, tested the horn, and checked 4:3 and ultrawide rendering.
+  Holding a direction across restart lost drive. Hotplug order could swap controller ownership on rematch.
+  Disconnecting a pad could discard a queued keyboard flip. Reproduced all three before fixing them.
+  Rematches now preserve devices and held inputs but discard old taps. Keyboard and pad taps are separate.
+  Released the simulated stick between scenarios in the original test. Both suites now pass: 35 combat
+  checks and 22 in `tests/combat_qa.gd`. Physical pad testing remains outstanding.

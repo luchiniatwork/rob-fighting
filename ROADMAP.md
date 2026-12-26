@@ -5,10 +5,10 @@ A checkbox means the integrated game passed its check, not that someone started 
 
 ## 1 — Combat prototype
 
-- [ ] Set up Godot, an enclosed neutral arena, and a dynamic elevated camera.
-- [ ] Drive two predefined rigid-body robots with independent keyboard/controller inputs.
-- [ ] Implement a wedge, an active flipper, basic AI, and local two-player combat.
-- [ ] Add the clock, immobilization count, knockout, match result, and restart.
+- [x] Set up Godot, an enclosed neutral arena, and a dynamic elevated camera.
+- [x] Drive two predefined rigid-body robots with independent keyboard/controller inputs.
+- [x] Implement a wedge, an active flipper, basic AI, and local two-player combat.
+- [x] Add the clock, immobilization count, knockout, match result, and restart.
 
 **Exit:** Drive, push, and overturn an opponent in an actual match. Restart and repeat with two players.
 Check collision response, camera framing, count-out recovery, and input isolation.

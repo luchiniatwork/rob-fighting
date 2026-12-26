@@ -37,6 +37,7 @@ func _ready() -> void:
 		right.weapon = &"wedge"
 		configure(left, right)
 	Input.joy_connection_changed.connect(_pad_changed)
+	controls.assign(Input.get_connected_joypads(), local_versus)
 	restart()
 
 
@@ -60,7 +61,7 @@ func restart() -> void:
 	report = {}
 	_ai = ArenaDriver.new()
 	_score = BoutScore.new()
-	controls.assign(Input.get_connected_joypads(), local_versus)
+	controls.clear_taps()
 	camera.frame(fighters, 0.0, true)
 	_hud.begin(_specs, local_versus)
 	_update_legend()
@@ -104,6 +105,7 @@ func _input(event: InputEvent) -> void:
 		restart()
 	elif key == KEY_TAB or button == JOY_BUTTON_BACK:
 		local_versus = not local_versus
+		controls.assign(Input.get_connected_joypads(), local_versus)
 		restart()
 	elif key == KEY_V:
 		camera.reduced_motion = not camera.reduced_motion

@@ -155,6 +155,7 @@ func _pads() -> void:
 	await _wait(3)
 	_check(left.command.throttle < -0.9 and right.command.throttle > 0.9 and is_zero_approx(right.command.steering), "keyboard plus single P2 pad; deadzone")
 	_key(KEY_S, false)
+	_pad(7, JOY_AXIS_LEFT_Y, 0.0)
 	_button(7, JOY_BUTTON_START)
 	_button(7, JOY_BUTTON_START, false)
 	_check(bout.time_left > 179.9 and bout.local_versus, "pad Start restarts the same mode")
