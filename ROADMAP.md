@@ -46,11 +46,11 @@ Verify no wear or spending leaks into a career.
 
 ## 5 — Career vertical slice
 
-- [ ] Create a team with starting funds, a market, inventory, component wear, and repairs.
-- [ ] Offer at least three sponsor types with objectives, payments, renewal, and loss.
-- [ ] Run qualifiers, league fixtures, playoffs, and a title match. Track money and reputation.
-- [ ] Promote into a second division. Preserve old robots. Provide a recovery path after losses.
-- [ ] Save and resume a career. Apply each match result once.
+- [x] Create a team with starting funds, a market, inventory, component wear, and repairs.
+- [x] Offer at least three sponsor types with objectives, payments, renewal, and loss.
+- [x] Run qualifiers, league fixtures, playoffs, and a title match. Track money and reputation.
+- [x] Promote into a second division. Preserve old robots. Provide a recovery path after losses.
+- [x] Save and resume a career. Apply each match result once.
 
 **Exit:** Acquire a sponsor, build, compete, lose, recover, repair, win promotion, and reload.
 Test adverse outcomes as well as the winning path.

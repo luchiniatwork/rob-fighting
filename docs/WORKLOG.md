@@ -75,3 +75,17 @@ machine paths outside the repository. See the [roadmap](../ROADMAP.md) for accep
 - Rendered the menu, workshop, exhibitions, local matches, series, and results in software. Checked the
   main screen, exhibition setup, and Breakwater at 1280×720. The implementation run also covered 1024×768.
   Test again with a real career save during Phase 5.
+
+## Phase 5 — Two-division career
+
+- Added team creation, six sponsor offers, the market, persistent part condition, repairs and a loaner
+  recovery event. Each division has separate machines, inventory, standings and rivals. A registered entry
+  settles once, even after duplicate signals. An interrupted official entry becomes a forfeit on resume.
+- Integrated Career into the main menu and wired its return focus. Replaced the profile sentinel with
+  a real team. The test signs Jack Works, buys the plan and wins the qualifier, then runs all free modes.
+  Both career files stayed byte-identical. Reopening restored the same team, cash, contract, wear and standings.
+- All 13 suites passed on main. The 12-bout campaign drove real matches without modifying time, results
+  or poses. It recovered from a league loss, won the Wireworks Cup and Rivet Series, reloaded, and started
+  a second antweight season. Other checks covered zero cash, sponsor loss and renewal, save retry and recovery.
+- Inspected rendered registration and settlement at 1280×720. The qualifier receipt showed $180 prize
+  money, $85 from the sponsor, and $50 estimated repairs, separate from the actual cash balance.

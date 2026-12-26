@@ -1,34 +1,42 @@
 extends "res://tests/combat.gd"
 ## Run against fresh user:// data. The same path renders on a real display
 ## with -- --capture. Controller events are synthetic.
-const PROFILE := "user://career.json"
-const SENTINEL := '{"funds":325,"wear":[12],"fixtures":2,"contracts":["test"]}'
+const PROFILE := CareerSave.PATH
 var menu: MainMenu
 var capture := "--capture" in OS.get_cmdline_user_args()
 
 
 func _run() -> void:
-	if FileAccess.file_exists(PROFILE) or FileAccess.file_exists(FreeSettings.PATH) or FileAccess.file_exists("user://workshop_1.json"):
+	if FileAccess.file_exists(PROFILE) or FileAccess.file_exists(CareerSave.MIRROR) \
+			or FileAccess.file_exists(FreeSettings.PATH) or FileAccess.file_exists("user://workshop_1.json"):
 		push_error("Use fresh XDG_DATA_HOME")
 		quit(1)
 		return
-	var profile := FileAccess.open(PROFILE, FileAccess.WRITE)
-	profile.store_string(SENTINEL)
-	profile.close()
 	menu = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
 	root.add_child(menu)
 	current_scene = menu
 	await _screen("home")
 	_check(_node("Library").has_focus(), "boots into keyboard/pad navigation")
+	var saved := await _register_team()
+	var primary := FileAccess.get_file_as_string(PROFILE)
+	var backup := FileAccess.get_file_as_string(CareerSave.MIRROR)
 	await _settings()
 	await _sandbox()
 	await _exhibition()
 	await _local()
 	if not capture:
 		await _full_knockout()
-	_check(FileAccess.get_file_as_string(PROFILE) == SENTINEL, "career profile bytes unchanged")
+	_check(FileAccess.get_file_as_string(PROFILE) == primary and FileAccess.get_file_as_string(CareerSave.MIRROR) == backup,
+		"career profile and backup bytes unchanged")
+	_click(_node("Career"))
+	await _wait(5)
+	var career := menu.get_node("Career") as Career
+	_check(career.club.state == saved, "resume the same cash, contract, standings and component condition")
+	_click(career.view.buttons.exit)
+	await _wait(4)
 	_check(BlueprintStore.load_slot(1).to_dict() == RobotBlueprint.starter("saw").to_dict(), "no wear or changes in slot")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PROFILE))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(CareerSave.MIRROR))
 	menu.free()
 	print("Free flow: %d failed" % failed)
 	quit(1 if failed else 0)
@@ -63,6 +71,39 @@ func _select(id: String, index: int) -> void:
 func _joy(button: JoyButton, device := 3) -> void:
 	_button(device, button)
 	_button(device, button, false)
+
+
+func _register_team() -> Dictionary:
+	_click(_node("Career"))
+	await _screen("register")
+	var career := menu.get_node("Career") as Career
+	career.view.title.text = "Isotope Racing"
+	for action in ["create", "pagesponsors", "signjack", "pagemarket", "kit", "pagescout", "fight"]:
+		_click(career.view.buttons[action])
+		await _wait(4)
+	bout = career.bout
+	await _wait(6)
+	_key(KEY_W)
+	await _wait(42)
+	_tap(KEY_SPACE)
+	await _wait(7)
+	_key(KEY_W, false)
+	if capture:
+		await _capture("free-qualifier")
+		RenderingServer.render_loop_enabled = false
+	await _wait(670)
+	if capture:
+		RenderingServer.render_loop_enabled = true
+	_check(bout.report.get("method") == "ko" and bout.report.winner == 0, "win a qualifier from the main menu")
+	_tap(KEY_ESCAPE)
+	await _screen("receipt")
+	var saved := career.club.state.duplicate(true)
+	_check(saved.bouts == 1 and saved.deal.met == 1 and career.club.quote().service > 0
+		and career.club.team().step == 1, "isolated career has real standings, sponsorship progress and repair costs")
+	_click(career.view.buttons.exit)
+	await _wait(5)
+	_check(_node("Career").has_focus(), "return from career restores main menu focus")
+	return saved
 
 
 func _settings() -> void:

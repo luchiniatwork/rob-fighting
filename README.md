@@ -4,7 +4,7 @@ A PC robot combat game built with Godot 4.8 and typed GDScript. Run the team, bu
 then drive it into a 3D arena. The design goal: you should recognize a bad engineering decision
 the moment a rival knocks the wheel off.
 
-**Status:** Free Mode is playable. Career is in development.
+**Status:** Free Mode and the opening two career divisions are playable.
 Follow the [roadmap](ROADMAP.md) and [test log](docs/WORKLOG.md) for verified progress.
 
 ## Play the prototype
@@ -18,14 +18,29 @@ godot --path .
 
 Use **Arrows / D-pad** to move, **Enter / A** to select, and **Esc / B** to go back.
 
+- **Career** starts or resumes an autosaved team. Start with $925 and an antweight flipper plan.
 - **Robot library** → **Open sandbox** to build, or **Practice now** to drive. All parts are available.
-  Switch to **No cap** to try overweight designs. These are restricted to unrestricted practice.
+  Switch to **No cap** to try overweight designs. Overweight designs can only enter no-cap practice.
 - **Exhibition** pits your choice of machines against three AI difficulty levels.
 - **Local versus** lets two players pick builds independently. Try a single bout or race to two or three wins.
   Draws do not add wins. Each new round restores the robots.
 
 Choose Foundry's open floor or weave between Breakwater's piers. Gold floor rams launch robots on contact
 if hazards are enabled. In exhibition and local versus, you can adjust the clock and immobilization count.
+
+### Your first season
+
+1. Register a team. Check **Sponsors** before buying anything. Jack Works pays you for entering with a flipper.
+2. Edit the plan in **Team HQ**. Testing is free. Buy missing parts in **Supply** before an official fight.
+3. Open **Scout & fight**. Win the qualifier, play three league fixtures, then contest the playoff and title.
+   Leaving an official bout before the verdict counts as a forfeit, including an interrupted entry on reload.
+4. Check your receipt and repair estimate in **Debrief**. Use **Service** to repair parts. If funds run out,
+   finish a **Loaner event** to earn $400 without risking your own hardware or league record.
+5. Win the Wireworks Cup to unlock Beetleweight in **Hangar**. Each class keeps its own design and parts.
+   The Rivet Series requires two carbon flanks, two power packs, and a powered weapon.
+
+Career autosaves to `user://career.json` and `user://career.backup.json`. Free Mode has five separate
+blueprint slots. Neither sandbox saves nor exhibition results spend career cash or wear down its parts.
 
 ### Workshop
 

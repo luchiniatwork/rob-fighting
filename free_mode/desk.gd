@@ -45,7 +45,7 @@ func build(section: String, go_back := Callable()) -> void:
 	layout.add_child(bottom)
 	footer = label(bottom, "Arrows / D-pad   Move       Enter / A   Select", Ink.MUTED, 16)
 	footer.size_flags_horizontal = SIZE_EXPAND_FILL
-	label(bottom, "Esc / B   Back" if back.is_valid() else "ROBOT COMBAT     //     FREE PLAY", Ink.MUTED, 16)
+	label(bottom, "Esc / B   Back" if back.is_valid() else "ROBOT COMBAT     //     LOCAL PLAY", Ink.MUTED, 16)
 
 
 func _rule(parent: Control) -> void:
