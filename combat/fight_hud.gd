@@ -17,6 +17,7 @@ var _timer: Label
 var _mode: Label
 var _drive: Label
 var _actions: Label
+var _result_actions: Label
 var _veil: ColorRect
 var _headline: Label
 var _details: Label
@@ -88,7 +89,7 @@ func _result_card(screen: Control) -> void:
 		_columns.append(_line(column, 237, 175, 16, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT))
 		_columns[slot].vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	_paging = _line(card, 406, 29, 15, MUTED)
-	_line(card, 452, 36, 17, Color.WHITE).text = "R / Start   Rematch      ·      TAB / Back   Change mode      ·      ESC / Y   Exit"
+	_result_actions = _line(card, 452, 36, 17, Color.WHITE)
 
 
 func _panel(parent: Control, color: Color, y: int, height: int, bottom := false) -> ColorRect:
@@ -132,7 +133,7 @@ func begin(specs: Array[RobotSpec], local: bool) -> void:
 		_title[slot].text = "%s   /   %s" % [_tag(slot), specs[slot].display_name.to_upper()]
 
 
-func legend(pads: Array[int], steady: bool) -> void:
+func legend(pads: Array[int], steady: bool, managed_round := false) -> void:
 	var connected := pads.count(-1) < pads.size()
 	var instructions := "P1   WASD  Drive    SPACE / E  Tools 1/2    F  Brake"
 	if _local:
@@ -144,6 +145,11 @@ func legend(pads: Array[int], steady: bool) -> void:
 	_drive.add_theme_font_size_override("font_size", 16 if connected and _local else 18)
 	var toggle := "Play vs AI" if _local else "Local versus"
 	var view := "Follow camera" if steady else "Steady view / reduce motion"
+	if managed_round:
+		_actions.text = "V   %s            ESC / Y   Leave bout" % view
+		_result_actions.text = "ESC / Y   Continue"
+		return
+	_result_actions.text = "R / Start   Rematch      ·      TAB / Back   Change mode      ·      ESC / Y   Exit"
 	if connected:
 		_actions.text = "TAB / Back   %s         R / Start   Restart         V   %s         ESC / Y   Exit" % [toggle, view]
 	else:

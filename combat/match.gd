@@ -12,6 +12,9 @@ const COUNT := 10.0
 var fighters: Array[Fighter] = []
 var controls := CombatInput.new()
 var local_versus := false
+## The series or career host owns rematches and opponent selection.
+## Set before add_child. The exit signal returns control to that host.
+var managed_round := false
 var time_left := DURATION
 var immobilized: Array[float] = [0.0, 0.0]
 var report: Dictionary = {}
@@ -84,7 +87,7 @@ func _pad_changed(device: int, connected: bool) -> void:
 
 
 func _update_legend() -> void:
-	_hud.legend(controls.pads, camera.reduced_motion)
+	_hud.legend(controls.pads, camera.reduced_motion, managed_round)
 	effects.reduced_motion = camera.reduced_motion
 	for skin in _skins:
 		skin.reduced_motion = camera.reduced_motion
@@ -115,9 +118,9 @@ func _input(event: InputEvent) -> void:
 		_hud.page(1)
 	elif not report.is_empty() and (key == KEY_LEFT or button == JOY_BUTTON_DPAD_LEFT):
 		_hud.page(-1)
-	elif key == KEY_R or button == JOY_BUTTON_START:
+	elif not managed_round and (key == KEY_R or button == JOY_BUTTON_START):
 		restart()
-	elif key == KEY_TAB or button == JOY_BUTTON_BACK:
+	elif not managed_round and (key == KEY_TAB or button == JOY_BUTTON_BACK):
 		local_versus = not local_versus
 		controls.switch_mode(Input.get_connected_joypads(), local_versus)
 		restart()

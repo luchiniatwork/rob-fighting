@@ -16,6 +16,7 @@ func _run() -> void:
 	await _hotplug()
 	await _rematch_inputs()
 	await _horn()
+	await _managed()
 	bout.free()
 	print("Combat QA: %d failed" % failed)
 	quit(1 if failed else 0)
@@ -129,6 +130,30 @@ func _rematch_inputs() -> void:
 	await _wait(2)
 	_check(left.reloading > 2.0, "losing a pad preserves a queued keyboard flip")
 	Input.joy_connection_changed.emit(7, false)
+
+
+func _managed() -> void:
+	bout.free()
+	bout = SCENE.instantiate()
+	bout.managed_round = true
+	bout.exit_requested.connect(func() -> void: exits += 1)
+	root.add_child(bout)
+	bout.controls.assign([7], false)
+	var entrant := bout.fighters[0]
+	await _wait(8)
+	_tap(KEY_R)
+	_button(7, JOY_BUTTON_BACK)
+	_button(7, JOY_BUTTON_BACK, false)
+	_check(not bout.local_versus and is_instance_valid(entrant), "hosted round prevents restart and player swaps")
+	bout.time_left = TICK
+	await _wait(3)
+	_tap(KEY_TAB)
+	_button(7, JOY_BUTTON_START)
+	_button(7, JOY_BUTTON_START, false)
+	_check(not bout.report.is_empty() and is_instance_valid(entrant), "hosted decision survives keyboard and pad shortcuts")
+	var previous := exits
+	_tap(KEY_ESCAPE)
+	_check(exits == previous + 1, "host controls the transition after a result")
 
 
 func _horn() -> void:
