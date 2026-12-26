@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 1400" width="2000" height="1400">
+  <defs>
+    <pattern id="floor" width="250" height="175" patternUnits="userSpaceOnUse">
+      <rect width="250" height="175" fill="#44455c" stroke="#2f3248" stroke-width="5"/>
+      <path d="M20 16H230 M20 159H230" stroke="#696979" stroke-width="5" stroke-dasharray="6 33"/>
+    </pattern>
+    <pattern id="tie" width="43" height="100" patternUnits="userSpaceOnUse">
+      <rect width="43" height="100" fill="#343448"/>
+      <rect width="9" height="100" fill="#696379"/>
+    </pattern>
+    <g id="rail">
+      <path d="M0 0H2000" stroke="url(#tie)" stroke-width="82"/>
+      <path d="M0 -33H2000 M0 33H2000" stroke="#9190a2" stroke-width="9"/>
+    </g>
+    <g id="half" fill="none">
+      <path d="M32 344 L344 32 H1656 L1968 344 V700" stroke="#252638" stroke-width="60"/>
+      <path d="M76 380 L380 76 H1620 L1924 380 V700" stroke="#e49c86" stroke-width="8"/>
+      <path d="M1000 90V451" stroke="#bc817d" stroke-width="20" stroke-dasharray="12 16"/>
+      <use href="#rail" transform="translate(0 212)"/>
+      <path d="M0 212H520 L827 489H1173L1480 212H2000" stroke="#9190a2" stroke-width="8"/>
+    </g>
+  </defs>
+  <rect width="2000" height="1400" fill="url(#floor)"/>
+  <use href="#half"/><use href="#half" transform="rotate(180 1000 700)"/>
+  <g fill="none" stroke-width="15">
+    <path d="M692 596l88 104-88 104 M620 596l88 104-88 104 M443 568v264" stroke="#58e8fa"/>
+    <path d="M1308 596l-88 104 88 104 M1380 596l-88 104 88 104 M1557 568v264" stroke="#ff9853"/>
+    <circle cx="1000" cy="700" r="158" stroke="#ab8496" stroke-dasharray="41 8"/>
+    <path d="M936 604l128 192 M1064 604L936 796" stroke="#b792a6" stroke-width="34"/>
+  </g>
+</svg>

@@ -64,5 +64,45 @@ func _run() -> void:
 		"difficulty reaches the actual driver without changing mass")
 	_check(bout.venue == FoundryArena.Venue.FOUNDRY and bout.count_s == 10 and bout.duration_s == 180 and not bout.hazards, "defaults isolated")
 	bout.free()
+	await _drums_and_tactics()
 	print("Free arenas: %d failed" % failed)
 	quit(1 if failed else 0)
+
+
+func _drums_and_tactics() -> void:
+	bout = SCENE.instantiate()
+	bout.venue = FoundryArena.Venue.SWITCHYARD
+	bout.drums = true
+	bout.configure(RobotAssembly.build(RobotBlueprint.starter("lifter")),
+		RobotAssembly.build(RobotBlueprint.starter("hammer")), true)
+	root.add_child(bout)
+	await _wait(12)
+	_check(bout.arena.devices.size() == 4 and bout.arena.plates.is_empty(), "drums only")
+	var victim := bout.fighters[0]
+	var drum := bout.arena.devices[0] as SideDrum
+	victim.position = drum.position + Vector3(0, 0.36, 1.58)
+	await _wait(6)
+	_check(drum.cooldown > 0 and absf(victim.linear_velocity.x) > 1.0, "powered drum throws sideways")
+	_check(victim.condition.modules.values().any(func(m: RobotCondition.Module): return m.damage_source == "drum"),
+		"teeth take localized armor off the exposed side")
+	_check(not drum.contact(victim) and bout._score.metrics[1].attacks == 0, "drum disengages, no rival credit")
+	bout.restart()
+	_check(drum.cooldown == 0, "neutral hazards rearm on restart")
+	await _wait(12)
+	var driver := bout.fighters[1]
+	var target := bout.fighters[0]
+	var ai := ArenaDriver.new()
+	ai.tactic = ArenaDriver.Tactic.COUNTER
+	_check(ai.command(driver, target, 0.016).brake and not ai.command(driver, target, 1.0).brake, "counter waits then commits")
+	ai.tactic = ArenaDriver.Tactic.FLANK
+	var steer := ai.command(driver, target, 0.016).steering
+	target.condition.drive.x = 0.45
+	_check(steer * ai.command(driver, target, 0.016).steering < 0, "flank changes aim for an impaired drive")
+	ai.tactic = ArenaDriver.Tactic.CYCLE
+	driver.position.x = 1.06
+	target.position.x = -1.06
+	_check(ai.command(driver, target, 0.016).primary and ai.command(target, driver, 0.016).primary, "AI fires hammer and raises lifter in range")
+	driver.condition.tools[0].hits += 1
+	ai.command(driver, target, 0.016)
+	_check(ai.command(driver, target, 0.016).throttle < 0.0, "cycle withdraws after a hit")
+	bout.free()

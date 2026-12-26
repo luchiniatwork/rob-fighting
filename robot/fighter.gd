@@ -17,6 +17,9 @@ var _contact_sum := Vector3.ZERO
 var _contact_count := 0
 var _ram_cooldown := 0.0
 var _ramp_shape: CollisionShape3D
+var _ramp_index := -1
+var _ramp_contact := false
+var _lift_point := Vector3.ZERO
 var _flip: CombatImpact
 var command := CombatCommand.new()
 var mobile := false
@@ -78,7 +81,7 @@ func assemble(build: RobotSpec) -> void:
 				var radius: float = part.size.x * 0.5 if part.weapon == "horizontal" else part.size.y * 0.5
 				var hub_z: float = part.transform.origin.z + PartCatalog.PARTS[part.definition].rotor_z
 				nose_length = maxf(nose_length, radius - hub_z)
-			if part.weapon in ["wedge", "flipper"]:
+			if part.weapon in ["wedge", "flipper", "lifter"]:
 				ramp = part
 		if ramp.is_empty():
 			return
@@ -96,7 +99,7 @@ func assemble(build: RobotSpec) -> void:
 		tool_profile.append(Vector3(width, 0.0, -_blade_length))
 	blade.points = tool_profile
 	blade.margin = 0.01
-	_shape(blade, hinge())
+	_ramp_index = _shape(blade, hinge())
 	_ramp_shape = get_child(-1)
 	var sweep := BoxShape3D.new()
 	sweep.size = Vector3(blade_width, 0.65, _blade_length + 0.22)
@@ -123,12 +126,16 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var contact := Vector3.ZERO
 	var wheels := 0
 	_contact_count = 0
+	_ramp_contact = false
 	_contact_sum = Vector3.ZERO
 	for i in state.get_contact_count():
 		var surface := state.get_contact_collider_object(i) as CollisionObject3D
 		if surface is Fighter:
 			_contact_sum += state.get_contact_local_position(i)
 			_contact_count += 1
+			if state.get_contact_local_shape(i) == _ramp_index:
+				_ramp_contact = true
+				_lift_point = state.get_contact_local_position(i)
 		if surface == null or (surface.collision_layer & TRACK_LAYER) == 0:
 			continue
 		_on_floor = true
@@ -182,8 +189,23 @@ func flipper_strength() -> float:
 func advance_tool(delta: float) -> void:
 	_flip = null
 	_ram_cooldown = maxf(0.0, _ram_cooldown - delta)
-	RobotWeapons.advance(self, delta)
 	var ramp := condition.ramp
+	var previous := ramp.stroke if ramp else 0.0
+	RobotWeapons.advance(self, delta)
+	if ramp and ramp.data.weapon == "lifter":
+		if ramp.intact():
+			# Unlike the flipper's impulse, this is a slow, load-bearing wedge.
+			# The same rotating convex hull scoops, carries and sets down.
+			_ramp_shape.rotation.x = ToolMotion.LIFT_ANGLE * ramp.stroke
+			# Count one real catch per rise for attack and equipment targets.
+			# All lift comes from the shape above, not a damage impulse.
+			if ramp.stroke == 0.0:
+				_spent = false
+			elif ramp.stroke > previous and _ramp_contact and not _spent:
+				_flip = CombatImpact.new("lifter", _lift_point, global_basis.y, 0.0, Vector3.ZERO, ramp.data.id)
+				ramp.hits += 1
+				_spent = true
+		return
 	if spec.weapon != &"flipper" or (ramp and not ramp.intact()) or condition.power <= 0.0:
 		return
 	var strength := flipper_strength()

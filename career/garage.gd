@@ -88,6 +88,8 @@ static func valid_damage(draft: RobotBlueprint, damage: Dictionary) -> bool:
 		var hit: Variant = damage.get(part.id)
 		if not hit is Dictionary or hit.get("definition") != part.definition or not hit.get("lost") is bool:
 			return false
+		if not hit.get("hits", 0) is int or hit.get("hits", 0) < 0:
+			return false
 		if not (hit.get("damage") is float or hit.get("damage") is int) or not is_finite(hit.damage) \
 				or hit.damage < 0 or hit.damage > PartCatalog.PARTS[part.definition].armor + 0.001:
 			return false

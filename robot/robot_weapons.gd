@@ -2,6 +2,8 @@ class_name RobotWeapons
 extends RefCounted
 ## Physical poses are hull-local. The skin consumes these exact actuator poses;
 ## combat never queries a render frame, an animation player or a monitor area.
+const HAMMER_RESET := 1.65
+const HAMMER_SWING := 0.20
 const REACH := 1.85
 const SPREAD := 0.32
 const MAX_BURST := 1.6
@@ -20,6 +22,11 @@ static func advance(body: Fighter, delta: float) -> void:
 		item.previous_pose = item.pose
 		item.pose = part.transform
 		item.cooldown = maxf(0.0, item.cooldown - delta)
+		if part.weapon == "lifter":
+			item.stroke = move_toward(item.stroke, 1.0 if held and power > 0 else 0.0,
+				delta * (1.65 * power if held and power > 0 else 2.0))
+			item.pose = ToolMotion.lift_pose(part, item.stroke)
+			continue
 		if power <= 0.0:
 			continue
 		if part.function == "arm":
@@ -32,7 +39,16 @@ static func advance(body: Fighter, delta: float) -> void:
 			if part.weapon == "saw" and parent.data.function != "arm":
 				item.stroke = move_toward(item.stroke, float(held), delta * 4.0 * power)
 				item.pose.origin.y -= item.stroke * ToolMotion.SAW_DROP
-		if part.weapon == "flame":
+		if part.weapon == "hammer":
+			if held and item.cooldown <= 0.0:
+				item.cooldown = HAMMER_RESET
+				item.firing = true
+			var elapsed := HAMMER_RESET - item.cooldown
+			item.stroke = clampf(minf(elapsed / HAMMER_SWING, (0.87 - elapsed) / 0.6), 0.0, 1.0)
+			item.pose = ToolMotion.hammer_pose(part.pivot, item.stroke)
+			if elapsed > HAMMER_SWING + delta:
+				item.firing = false
+		elif part.weapon == "flame":
 			_fire(item, held, delta)
 		elif ROTOR_SPEED.has(part.weapon):
 			var windup := 0.32 if part.weapon == "saw" else 1.12
@@ -76,6 +92,8 @@ static func contacts(body: Fighter, rival: Fighter, delta: float) -> Array[Comba
 		var hit: CombatImpact
 		if item.data.weapon == "flame":
 			hit = _heat(item, now * item.pose, rival, boxes, delta)
+		elif close and item.data.weapon == "hammer" and item.firing:
+			hit = _smash(item, body, rival, before, now, boxes)
 		elif close and item.spin > 0.32 and item.cooldown <= 0.0:
 			var contact: Variant = _sweep(item, before * item.previous_pose, now * item.pose, boxes)
 			if contact != null:
@@ -84,6 +102,30 @@ static func contacts(body: Fighter, rival: Fighter, delta: float) -> Array[Comba
 			item.hits += 1
 			hits.append(hit)
 	return hits
+
+
+# Commit to one arc, even on a tap. Sweep the hammer face between physical
+# frames in the rival's coordinates. The return stroke cannot score.
+static func _smash(item: RobotCondition.Module, body: Fighter, rival: Fighter,
+		before: Transform3D, now: Transform3D, boxes: Array[AABB]) -> CombatImpact:
+	var first := INF
+	var contact := Vector3.ZERO
+	for lane in [-0.14, 0.0, 0.14]:
+		var toe := Vector3(lane, -item.data.size.y * 0.5, 0.0)
+		var start := before * (item.previous_pose * toe)
+		var end := now * (item.pose * toe)
+		for box in boxes:
+			var point: Variant = box.grow(0.04).intersects_segment(start, end)
+			if point != null and start.distance_squared_to(point) < first:
+				contact = point
+				first = start.distance_squared_to(point)
+	if first == INF:
+		return null
+	item.firing = false
+	var direction := -body.global_basis.y
+	var output := body.condition.power * item.integrity()
+	return CombatImpact.new("hammer", rival.to_global(contact), direction, 26.0 * output,
+		direction * minf(body.mass, rival.mass) * 1.6 * output, item.data.id)
 
 
 static func nozzle(item: RobotCondition.Module) -> Transform3D:

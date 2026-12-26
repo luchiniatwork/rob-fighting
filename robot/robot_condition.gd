@@ -59,7 +59,7 @@ func _init(spec: RobotSpec) -> void:
 			_rated[_side(part)] += PartCatalog.PARTS[part.definition].thrust
 		if part.function in ["weapon", "arm"]:
 			tools.append(item)
-		if part.weapon in ["wedge", "flipper"]:
+		if part.weapon in ["wedge", "flipper", "lifter"]:
 			ramp = item
 	_refresh()
 

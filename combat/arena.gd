@@ -5,10 +5,14 @@ const Metal := preload("res://combat/metal.gd")
 const LIMIT := Vector2(10.0, 7.0)
 const DECK := preload("res://combat/deck.svg")
 const BREAKWATER_DECK := preload("res://combat/breakwater.svg")
-enum Venue { FOUNDRY, BREAKWATER }
+const SWITCHYARD_DECK := preload("res://combat/switchyard.svg")
+enum Venue { FOUNDRY, BREAKWATER, SWITCHYARD }
+const NAMES := ["Foundry", "Breakwater", "Switchyard"]
 
 var venue := Venue.FOUNDRY
 var hazards := false
+var drums := false
+var devices: Array[ArenaHazard] = []
 var plates: Array[LaunchPlate] = []
 
 var _shadow := Metal.paint(Color("17202c"), 0.4)
@@ -22,7 +26,7 @@ func _ready() -> void:
 	_lighting()
 	_solid(self, Vector3(20, 1, 14), Vector3.DOWN * 0.5, Fighter.TRACK_LAYER)
 	var paint := Metal.paint(Color("d8dbdc"), 0.08)
-	paint.albedo_texture = BREAKWATER_DECK if venue == Venue.BREAKWATER else DECK
+	paint.albedo_texture = [DECK, BREAKWATER_DECK, SWITCHYARD_DECK][venue]
 	paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	var floor_mesh := PlaneMesh.new()
 	floor_mesh.size = LIMIT * 2.0
@@ -33,17 +37,45 @@ func _ready() -> void:
 		_strip = Metal.paint(Color("64ffdc"), 0.1, 1.2)
 		for sign_z in [-1, 1]:
 			_pier(sign_z)
+	elif venue == Venue.SWITCHYARD:
+		_steel = Metal.paint(Color("674957"), 0.4)
+		_strip = Metal.paint(Color("ff9589"), 0.1, 0.9)
+		for x in [-1, 1]:
+			for z in [-1, 1]:
+				_corner(x, z)
+	if drums:
+		for x in [-1, 1]:
+			for z in [-1, 1]:
+				var drum := SideDrum.new()
+				drum.position = Vector3(x * 6.75, 0, z * 2.8)
+				add_child(drum)
+				devices.append(drum)
 	if hazards:
 		for sign_z in [-1, 1]:
 			var plate := LaunchPlate.new()
 			plate.position.z = sign_z * (2.45 if venue == Venue.BREAKWATER else 3.15)
 			add_child(plate)
 			plates.append(plate)
+			devices.append(plate)
 	for i in 4:
 		var side := Node3D.new()
 		add_child(side)
 		side.rotation.y = i * PI * 0.5
 		_perimeter(side, i % 2 == 0)
+
+
+# Raked corner rails deflect a head-on push back into play.
+func _corner(x: int, z: int) -> void:
+	var rail := Node3D.new()
+	add_child(rail)
+	rail.position = Vector3(x * 8.4, 0, z * 5.4)
+	rail.rotation.y = x * z * PI * 0.25
+	_solid(rail, Vector3(5.2, 2.0, 0.36), Vector3.UP * 0.9, 2)
+	Metal.box(rail, Vector3(5.2, 0.66, 0.36), Vector3.UP * 0.33, _steel)
+	Metal.box(rail, Vector3(5.2, 0.08, 0.28), Vector3.UP * 0.67, _shadow)
+	for i in 15:
+		var at := Vector3((i - 7) * 0.32, 0.73, 0)
+		Metal.box(rail, Vector3(0.13, 0.045, 0.31), at, _strip).rotation.y = signi(i - 7) * 0.5
 
 
 # Two mooring piers narrow the central crossing even with floor rams off.

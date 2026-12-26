@@ -151,6 +151,8 @@ func _sync_modules(delta: float) -> void:
 			Metal.box(node, Vector3(0.028, 0.025, 0.18), top, _fracture).rotation.y = -0.65
 		if part.parent != "":
 			node.transform = condition.modules[part.parent].pose.affine_inverse() * item.pose
+		elif part.weapon == "lifter":
+			node.transform = item.pose
 		if part.weapon == "flame":
 			node.get_node("Jet").visible = item.firing
 		elif part.weapon in RobotWeapons.ROTOR_SPEED:

@@ -2,30 +2,9 @@ class_name CareerTour
 extends RefCounted
 ## The first seed is the gatekeeper. The other three race the player in a
 ## round-robin. Add divisions in promotion order, with their own kit and rules.
-const CLASSES := {
-	"antweight": {
-		"circuit": "Wireworks Cup", "kit": "flipper", "rules": "Any legal build",
-		"carbon": 0, "packs": 1, "powered": false, "purse": 180, "grant": 900,
-		"roster": ["zip", "clamp", "tilt", "etch"],
-		"sponsors": ["yard", "jack", "relay"],
-	},
-	"beetleweight": {
-		"circuit": "Rivet Series", "kit": "drum", "rules": "2 carbon flanks, 2 packs and a powered weapon",
-		"carbon": 2, "packs": 2, "powered": true, "purse": 255, "grant": 0,
-		"roster": ["latch", "shear", "twin", "gale"],
-		"sponsors": ["depot", "rotor", "radio"],
-	},
-}
-const RIVALS := {
-	"zip": {"name": "Zipline", "kit": "wedge", "scout": "Sprint wedge. Time the lift as it closes. It cannot self-right."},
-	"clamp": {"name": "Lockjaw", "kit": "plow", "scout": "Slow tug drives win shoving matches. Outrun them and turn in from behind."},
-	"tilt": {"name": "Tilt Shift", "kit": "flipper", "scout": "Wait for the jack to miss, then attack during its reload."},
-	"etch": {"name": "Etch Lab", "kit": "drum", "scout": "The drum launches on contact. Dodge the narrow nose and cut inside."},
-	"latch": {"name": "Latchkey", "kit": "flick", "scout": "Sprint flipper. Bait a charge, brake and turn into the exposed drives."},
-	"shear": {"name": "Cold Shear", "kit": "bar", "scout": "Wide bar spinner. Rush before spin-up or strike from the rear."},
-	"twin": {"name": "Double Cut", "kit": "saw", "scout": "Twin saws and a flame jet. Break contact before heat builds up."},
-	"gale": {"name": "Gale Force", "kit": "turbine", "scout": "High-thrust drum. Keep moving across its nose and go for a wheel."},
-}
+const CLASSES := TourBook.CLASSES
+const RIVALS := TourBook.RIVALS
+const WORLD := "heavyweight"
 const STAGES := ["Qualifier", "League 1 / 3", "League 2 / 3", "League 3 / 3", "Playoff", "Title bout", "Season closed"]
 const PLAYER := "team"
 const CLOSED := 6
@@ -33,16 +12,49 @@ const CLOSED := 6
 
 static func kit(kind: String, division: String) -> RobotBlueprint:
 	var draft := _design(kind, division)
-	# The higher circuit requires redundant power. This is real hardware,
-	# with mass, a price and an independent damageable supply in combat.
-	if CLASSES[division].packs > 1:
-		draft.place("cell", Vector2i(2, 6))
+	match division:
+		"beetleweight":
+			draft.place("cell", Vector2i(2, 6))
+		"featherweight":
+			_refit(draft, "cleat", "pulse")
+		"lightweight":
+			_refit(draft, "drive", "pack")
+			draft.place("pulse", Vector2i(2, 6))
+			if kind not in ["saw", "duet"]:
+				# A separate post on the leading edge, not a fake second group.
+				if draft.part_at(Vector2i(1, 0)).is_empty():
+					draft.place("brace", Vector2i(1, 0))
+				draft.attach("flame", draft.place("port", Vector2i.ZERO), "tip", 2)
+		"middleweight":
+			_refit(draft, "torque", "pack")
+			draft.place("cage", Vector2i(2, 6))
+		WORLD:
+			_refit(draft, "cleat", "pulse")
+			draft.place("cell", Vector2i(2, 5))
+			for x in [0, 5]:
+				draft.place("cleat", Vector2i(x, 4))
 	return draft
+
+
+static func _refit(draft: RobotBlueprint, drive: String, power: String) -> void:
+	for part in draft.parts:
+		match part.definition:
+			"drive", "sprint", "torque": part.definition = drive
+			"pack": part.definition = power
+			"plate", "composite": part.definition = "flex"
 
 
 static func _design(kind: String, division: String) -> RobotBlueprint:
 	if kind in RobotBlueprint.PRESETS:
 		return RobotBlueprint.starter(kind, division)
+	if kind == "duet":
+		var pair := RobotBlueprint.starter("hammer", division)
+		pair.display_name = "Cross Talk"
+		pair.remove(pair.part_at(Vector2i(2, 0)).id)
+		var post := pair.place("duplex", Vector2i(2, 0))
+		pair.attach("saw", post, "left")
+		pair.attach("flame", post, "right", 2)
+		return pair
 	if kind == "plow":
 		var plow := RobotBlueprint.starter("wedge", division)
 		plow.display_name = "Towline"
@@ -76,18 +88,26 @@ static func entry_error(draft: RobotBlueprint, division: String) -> String:
 	var report := BlueprintValidator.check(draft)
 	if not report.errors.is_empty():
 		return report.errors[0]
-	var powered := false
-	var carbon := 0
+	var groups := {}
+	var counts := {}
+	var drives := Vector2i.ZERO
 	var packs := 0
 	for part in report.records:
 		packs += int(part.function == "power")
-		carbon += int(part.definition == "composite")
-		powered = powered or (part.function == "weapon" and part.power_w > 0)
+		counts[part.definition] = counts.get(part.definition, 0) + 1
+		if part.function == "drive":
+			drives[0 if part.transform.origin.x < 0 else 1] += 1
+		if part.function == "weapon" and part.power_w > 0:
+			groups[part.group] = true
 	var rules: Dictionary = CLASSES[division]
-	if carbon < rules.carbon or (rules.powered and not powered):
+	for id in rules.get("fit", {}):
+		if counts.get(id, 0) < rules.fit[id]:
+			return "Requires " + rules.rules + "."
+	if (division != "antweight" and groups.is_empty()) or (division == "lightweight" and groups.size() < 2) \
+			or (division == WORLD and mini(drives.x, drives.y) < 2):
 		return "Requires " + rules.rules + "."
 	if packs < rules.packs:
-		return "Fit a second battery. Try a Mini pack on row 7."
+		return "Fit a second battery on a free pair of cells."
 	return ""
 
 

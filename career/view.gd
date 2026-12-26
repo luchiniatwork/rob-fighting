@@ -93,7 +93,7 @@ func _start(content: VBoxContainer, notice: String) -> void:
 		label(right, ProjectSettings.globalize_path(CareerSave.PATH) + "\n" + CareerSave.MIRROR, MUTED, 15, true)
 		buttons.exit.grab_focus()
 	else:
-		label(right, "Start with $%d. Pick a sponsor, build a machine and drive it to the Wireworks Cup. Win the title to unlock Beetleweight." % CareerTeam.START, MUTED, 18, true)
+		label(right, "Start with $%d. Pick a sponsor, build a machine and drive it to the Wireworks Cup. Win six titles, from Antweight to the Heavyweight world crown." % CareerTeam.START, MUTED, 18, true)
 		rule(right)
 		label(right, "TEAM NAME", MINT, 15)
 		title = LineEdit.new()
@@ -158,7 +158,7 @@ func _home() -> void:
 	nameplate(left, draft.display_name)
 	preview(left, draft)
 	stat(left, "%d parts   ·   %s" % [draft.parts.size(), PartCatalog.weight_text(spec.mass_kg)], "$%d design" % spec.cost)
-	label(left, rules.rules, MUTED, 15, true)
+	label(left, "%s cap   /   %s" % [PartCatalog.weight_text(spec.cap_kg), rules.rules], MUTED, 15, true)
 	button(left, "Workshop   /   Edit & test", "edit")
 	var right := card(pair)
 	label(right, "02    /    NEXT EVENT", MINT, 15)
@@ -212,33 +212,36 @@ func _sponsors() -> void:
 	_heading("Sponsors", "EXCLUSIVE   /   ONE TEAM-WIDE DEAL")
 	if not state.deal.is_empty():
 		var signed: Dictionary = CareerDeals.OFFERS[state.deal.id]
-		label(body, "%s   ·   %s for $%d" % [CareerDeals.progress(state.deal), signed.goal, signed.fee], AMBER, 17, true)
+		label(body, "%s   ·   %s for $%d" % [CareerDeals.progress(state.deal), signed.goal, CareerDeals.fee(state.deal.id, state.deal.get("performance", false))], AMBER, 17, true)
 	else:
 		label(body, "Sign for immediate cash. Hit the target in a completed official fight to collect its fee.", MUTED, 16, true)
 	var line := _two()
 	var offers := CareerDeals.available(state)
 	for id in offers.slice(index * 4, (index + 1) * 4):
 		var offer: Dictionary = CareerDeals.OFFERS[id]
-		var panel := card(line, 1, 12)
+		var panel := card(line, 1, 8)
 		label(panel, offer.type.to_upper(), MINT, 15)
 		label(panel, offer.name, TEXT, 23)
 		rule(panel)
-		stat(panel, "Signing", "+$%d" % CareerDeals.signing(state, id), AMBER)
-		stat(panel, "Per target", "+$%d" % offer.fee)
+		stat(panel, "Base signing", "+$%d" % offer.sign, AMBER)
+		var performance: bool = state.deal.get("id") == id and state.deal.get("performance", false)
+		stat(panel, "Per target", "+$%d" % CareerDeals.fee(id, performance))
 		stat(panel, "Duration", "%d bouts" % offer.term)
 		space(panel)
 		label(panel, "TARGET", MINT, 14)
 		label(panel, offer.goal, TEXT, 18, true)
 		label(panel, "Renew: meet target in %d of %d bouts." % [offer.target, offer.term], MUTED, 16, true)
 		space(panel)
-		var caption := "Renew   +$60 included" if state.renew == id else "Sign contract"
+		var caption := "Renew   +$60 now" if state.renew == id else "Sign contract"
 		if state.cooldown.has(id):
 			caption = "Lost   /   %d to wait" % state.cooldown[id]
 		elif not state.deal.is_empty():
 			caption = "Signed" if state.deal.id == id else "Exclusive deal active"
 		button(panel, caption, "sign", id, not state.cooldown.has(id) and state.deal.is_empty())
+		if state.renew == id:
+			button(panel, "Renew   +$45 / target", "performance", id)
 	pager(body, index, offers.size(), 4)
-	label(body, "Forfeits use a date and pay nothing. Miss renewal and that sponsor walks for two bouts. Renew for an extra $60 or sign elsewhere.", MUTED, 15, true)
+	label(body, "Forfeits pay nothing and use a date. Miss renewal: out for 2 bouts. Renew for +$60 signing OR +$45 per target, or switch.", MUTED, 15, true)
 
 
 func _market() -> void:
@@ -319,7 +322,7 @@ func _calendar() -> void:
 	_heading("Calendar", rules.circuit.to_upper())
 	var pair := _two()
 	var schedule := card(pair, 1, 15)
-	label(schedule, "SEASON %02d    /    FOUNDRY" % team.season, MINT)
+	label(schedule, "SEASON %02d    /    %s" % [team.season, FoundryArena.NAMES[rules.venue].to_upper()], MINT)
 	for step in CareerTour.CLOSED:
 		var id := CareerTour.opponent(state.division, team, step)
 		var matchup: String = CareerTour.RIVALS[id].name if id else ("Second rival" if step == 4 else "Top rival")
@@ -353,7 +356,13 @@ func _calendar() -> void:
 
 
 func _scout() -> void:
-	_heading(CareerTour.STAGES[team.step], "OFFICIAL   /   3:00   /   FOUNDRY")
+	var venue: String = FoundryArena.NAMES[rules.venue]
+	var hazards := PackedStringArray()
+	if rules.get("rams", false):
+		hazards.append("Gold rams launch")
+	if rules.get("drums", false):
+		hazards.append("Red drums slash sideways")
+	_heading(CareerTour.STAGES[team.step], "OFFICIAL   /   3:00   /   " + venue.to_upper())
 	if team.step == CareerTour.CLOSED:
 		_closed(card(body))
 		return
@@ -365,19 +374,30 @@ func _scout() -> void:
 	var head := row(left)
 	label(head, rival.name, TEXT, 26)
 	space(head)
-	label(head, _record(club.rival_id()), MINT)
+	var overall := club.rival_record()
+	label(head, "All classes   /   %d W   %d L   %d D" % overall, MINT, 15)
 	preview(left, rival_draft)
 	stat(left, PartCatalog.weight_text(BlueprintValidator.check(rival_draft).mass_kg), "%.1f m/s" % spec.top_speed)
+	var style: String = ArenaDriver.Tactic.keys()[rival.get("tactic", ArenaDriver.Tactic.PRESS)]
+	var loadout := PackedStringArray()
+	for part in spec.parts:
+		if part.weapon != "":
+			var tool: String = PartCatalog.PARTS[part.definition].label
+			if tool not in loadout:
+				loadout.append(tool)
+	label(left, style + "   /   " + " + ".join(loadout), AMBER, 16, true)
 	label(left, rival.scout, TEXT, 17, true)
+	if not hazards.is_empty():
+		label(left, "   ·   ".join(hazards), MINT, 15, true)
 	var right := card(pair, 1, 12)
 	label(right, "OFFICIAL ENTRY", MINT, 15)
 	nameplate(right, team.plan.display_name, 23)
-	label(right, rules.rules, MUTED, 16, true)
+	label(right, "%s cap   /   %s" % [PartCatalog.weight_text(PartCatalog.CAPS_KG[state.division]), rules.rules], MUTED, 16, true)
 	stat(right, "Win   /   Other finish", "$%d   /   $65" % (rules.purse + (350 if team.step == 5 else 0)))
 	if not state.deal.is_empty():
 		var offer: Dictionary = CareerDeals.OFFERS[state.deal.id]
 		if CareerDeals.equipped(offer, club.plan()):
-			stat(right, offer.goal, "+$%d" % offer.fee, MINT)
+			stat(right, offer.goal, "+$%d" % CareerDeals.fee(state.deal.id, state.deal.get("performance", false)), MINT)
 		else:
 			stat(right, offer.goal, "Not fitted   /   $0", AMBER)
 	rule(right)
@@ -388,9 +408,18 @@ func _scout() -> void:
 
 
 func _hangar() -> void:
-	_heading("Hangar", "DIVISION MACHINES   /   TROPHIES")
-	var pair := _two()
+	var champion: bool = state.teams.has(CareerTour.WORLD) and state.teams[CareerTour.WORLD].cups > 0
+	_heading("Hangar", "WORLD CHAMPION   /   HEAVYWEIGHT" if champion else "DIVISION MACHINES   /   TROPHIES")
+	var rack := row(body, 5)
 	var ids := CareerTour.CLASSES.keys()
+	for id in ids:
+		var cups: int = state.teams.get(id, {}).get("cups", 0)
+		var stand := row(rack, 5)
+		stand.size_flags_horizontal = FILL
+		trophy(stand, cups > 0)
+		var count := "1 title" if cups == 1 else "%d titles" % cups
+		label(stand, "%s\n%s" % [id.capitalize(), count], AMBER if cups else MUTED, 14)
+	var pair := _two()
 	for id in ids.slice(index * 2, (index + 1) * 2):
 		var panel := card(pair)
 		var unlocked: bool = id in state.teams
@@ -426,6 +455,10 @@ func _debrief() -> void:
 	_heading(last.headline, last.fixture)
 	var pair := _two()
 	var left := card(pair)
+	if last.get("world", false):
+		var banner := row(left, 16)
+		trophy(banner, true, 1.6)
+		label(banner, "HEAVYWEIGHT\nSix divisions conquered", AMBER, 22, true).size_flags_horizontal = FILL
 	label(left, "SETTLEMENT    /    ATTACKS   %d" % last.attacks, MINT, 15)
 	stat(left, "Purse", "+$%d" % last.prize)
 	stat(left, "Sponsor", "+$%d" % last.fee)

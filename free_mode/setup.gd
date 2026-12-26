@@ -9,8 +9,10 @@ var local: bool
 var picks: Array[String] = ["flipper", "wedge"]
 var format := 0
 var skill := ArenaDriver.Skill.CLUB
+var tactic := ArenaDriver.Tactic.PRESS
 var venue := FoundryArena.Venue.FOUNDRY
 var hazards := false
+var drums := false
 var clock := 0
 var count := 0
 
@@ -38,10 +40,16 @@ func build(desk: FreeDesk, library: FreeLibrary, start: Callable) -> void:
 	else:
 		desk.option(rules, "Skill", ["AI   /   Rookie", "AI   /   Club", "AI   /   Ace"], skill,
 			func(value: int): skill = value as ArenaDriver.Skill)
-	desk.option(rules, "Venue", ["Foundry   /   Open floor", "Breakwater   /   Twin piers"], venue,
+		desk.option(rules, "Tactic", ["Press   /   Chase", "Flank   /   Hunt drives",
+			"Counter   /   Wait and rush", "Cycle   /   Hit and retreat"], tactic,
+			func(value: int): tactic = value as ArenaDriver.Tactic)
+	desk.option(rules, "Venue", ["Foundry   /   Open floor", "Breakwater   /   Twin piers", "Switchyard   /   Raked corners"], venue,
 		func(value: int): venue = value as FoundryArena.Venue)
-	desk.option(rules, "Hazards", ["Hazards   /   Off", "Hazards   /   Floor rams"], int(hazards),
-		func(value: int): hazards = bool(value))
+	desk.option(rules, "Hazards", ["Hazards   /   Off", "Hazards   /   Floor rams",
+			"Hazards   /   Side drums", "Hazards   /   Rams + drums"], int(hazards) + 2 * int(drums),
+		func(value: int):
+			hazards = value in [1, 3]
+			drums = value in [2, 3])
 	desk.option(rules, "Clock", ["Clock   /   3:00", "Clock   /   2:00", "Clock   /   1:00"], clock,
 		func(value: int): clock = value)
 	desk.option(rules, "Count", ["Count-out   /   10 s", "Count-out   /   5 s", "Count-out   /   15 s"], count,
@@ -49,7 +57,7 @@ func build(desk: FreeDesk, library: FreeLibrary, start: Callable) -> void:
 	desk.option(rules, "Format", FORMATS, format, func(value: int): format = value)
 	desk.space(rules)
 	desk.action(rules, "Start", "  Start bout   ›", start, true)
-	desk.footer.text = "Division caps apply.   /   Gold floor rams launch on contact.   /   Three judges decide at the horn."
+	desk.footer.text = "Class caps apply.   /   Gold rams launch. Red drums cut and kick sideways.   /   Three judges at time."
 
 
 func fixture(library: FreeLibrary) -> FreeSeries:
@@ -58,7 +66,9 @@ func fixture(library: FreeLibrary) -> FreeSeries:
 
 func configure(bout: CombatMatch) -> void:
 	bout.difficulty = skill
+	bout.tactic = tactic
 	bout.venue = venue
 	bout.hazards = hazards
+	bout.drums = drums
 	bout.duration_s = CLOCKS[clock]
 	bout.count_s = COUNTS[count]

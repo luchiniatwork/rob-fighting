@@ -54,6 +54,8 @@ func _run() -> void:
 	var before := workshop.get_blueprint().to_dict()
 	_click_cell(Vector2i(0, 6))
 	_expect("disconnected" in ui.message.text and workshop.get_blueprint().to_dict() == before, "Reject isolated part")
+	_click(ui.categories[4])
+	await process_frame
 	_click(ui.palette.bulkhead)
 	_click_cell(Vector2i(1, 6))
 	before = workshop.get_blueprint().to_dict()
@@ -61,6 +63,8 @@ func _run() -> void:
 	_click_cell(Vector2i(3, 6))
 	_expect("Overweight" in ui.message.text and workshop.get_blueprint().to_dict() == before, "Reject excess mass")
 	_key(KEY_Z, true)
+	_click(ui.categories[0])
+	await process_frame
 	_click(ui.palette.brace)
 	_click_cell(Vector2i(1, 5))
 	_expect(workshop.get_blueprint().part_at(Vector2i(1, 5)).get("definition") == "brace", "Pointer placement")
@@ -117,7 +121,7 @@ func _run() -> void:
 	ui.slot.select(2)
 	_click(ui.load_build)
 	_expect(workshop.get_blueprint().display_name == RobotBlueprint.PRESETS.wedge, "Missing save preserves draft")
-	ui.preset.item_selected.emit(4)
+	ui.preset.item_selected.emit(RobotBlueprint.PRESETS.size() + 1)
 	_expect(workshop.get_blueprint().parts.is_empty() and ui.test.disabled, "Start from an empty deck")
 	# The preset is just a list of ordinary components: rebuild it with the rack.
 	for entry in RobotBlueprint.starter().parts:

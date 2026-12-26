@@ -57,8 +57,8 @@ Test adverse outcomes as well as the winning path.
 
 ## 6 — Full career and polish
 
-- [ ] Complete all six divisions through the heavyweight title, with returning rivals and records.
-- [ ] Expand contracts, parts, weapon options, venues, hazards, and tactical AI.
+- [x] Complete all six divisions through the heavyweight title, with returning rivals and records.
+- [x] Expand contracts, parts, weapon options, venues, hazards, and tactical AI.
 - [ ] Finish the industrial presentation, feedback, audio, tutorials, and accessibility settings.
 - [ ] Balance builds and finances. Profile matches. Run regression tests from a fresh import.
 

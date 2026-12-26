@@ -131,10 +131,11 @@ func _resolve(id: String, path: Array) -> Dictionary:
 		pose.origin = PartCatalog.center(Vector2i(entry.x, entry.y), PartCatalog.footprint(entry.definition, entry.turns))
 		size = Vector3(def.cells.x * PartCatalog.CELL, def.height, def.cells.y * PartCatalog.CELL)
 		pose.origin.y = 0.0 if def.function == "drive" else PartCatalog.DECK_Y + size.y / 2.0
-		if entry.definition in ["flipper", "wedge"]:
+		if entry.definition in ["flipper", "wedge", "lifter"]:
 			# Leave a low lip beyond the deck to get underneath the opponent.
-			size.z += 0.50
-			pose.origin += pose.basis * Vector3(0.0, -0.105, -0.25)
+			var lip := 0.90 if entry.definition == "lifter" else 0.50
+			size.z += lip
+			pose.origin += pose.basis * Vector3(0.0, -0.105, -lip * 0.5)
 	else:
 		if not _entries.has(entry.parent):
 			return {}
@@ -150,6 +151,9 @@ func _resolve(id: String, path: Array) -> Dictionary:
 		"parent": entry.parent, "socket": entry.socket, "group": entry.group,
 		"mass": def.weight * 0.025, "mass_kg": def.weight * _cap / 1000.0,
 		"power_w": def.get("watts", 0), "cost": def.cost}
+	if record.weapon == "hammer":
+		record.pivot = pose
+		record.transform = ToolMotion.hammer_pose(pose, 0.0)
 	_resolved[id] = record
 	return record
 
@@ -206,7 +210,17 @@ func _check_clearance() -> void:
 		if record.parent == "":
 			continue
 		var sweep := _bounds(record)
-		if record.function == "weapon":
+		if record.weapon == "hammer":
+			# The entire shaft swings outside the deck. The pivot has to be on
+			# the outer row, including for side and rear-facing installations.
+			var axis: Vector3 = -record.pivot.basis.z
+			if axis.dot(record.pivot.origin) < absf(axis.dot(PartCatalog.HULL)) * 0.5:
+				_fit_errors.append("Hammer needs an outward-facing arm base on an edge.")
+			var head := AABB(-record.size * 0.5, record.size)
+			sweep = sweep.expand(record.pivot.origin)
+			for step in range(1, 9):
+				sweep = sweep.merge(ToolMotion.hammer_pose(record.pivot, step / 8.0) * head)
+		elif record.function == "weapon":
 			var direction: Vector3 = -record.transform.basis.z
 			var edge := absf(direction.dot(PartCatalog.HULL)) / 2.0
 			if direction.dot(record.transform.origin) + record.size.z / 2.0 < edge - 0.001:
@@ -227,6 +241,10 @@ func _check_clearance() -> void:
 		for other in _resolved.values():
 			if other.id in [record.id, record.parent] or other.parent == record.id:
 				continue
-			if sweep.intersects(_bounds(other)):
+			var occupied := _bounds(other)
+			if other.weapon == "lifter":
+				for stroke in [0.25, 0.5, 0.75, 1.0]:
+					occupied = occupied.merge(ToolMotion.lift_pose(other, stroke) * AABB(-other.size * 0.5, other.size))
+			if sweep.intersects(occupied):
 				_fit_errors.append("No clearance: %s would strike %s." % [_label(record.id), _label(other.id)])
 				break

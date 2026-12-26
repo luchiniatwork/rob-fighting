@@ -4,7 +4,7 @@ A PC robot combat game built with Godot 4.8 and typed GDScript. Run the team, bu
 then drive it into a 3D arena. The design goal: you should recognize a bad engineering decision
 the moment a rival knocks the wheel off.
 
-**Status:** Free Mode and the opening two career divisions are playable.
+**Status:** Free Mode and all six career divisions are playable, from Antweight to the Heavyweight World Championship.
 Follow the [roadmap](ROADMAP.md) and [test log](docs/WORKLOG.md) for verified progress.
 
 ## Play the prototype
@@ -25,8 +25,9 @@ Use **Arrows / D-pad** to move, **Enter / A** to select, and **Esc / B** to go b
 - **Local versus** lets two players pick builds independently. Try a single bout or race to two or three wins.
   Draws do not add wins. Each new round restores the robots.
 
-Choose Foundry's open floor or weave between Breakwater's piers. Gold floor rams launch robots on contact
-if hazards are enabled. In exhibition and local versus, you can adjust the clock and immobilization count.
+Choose Foundry's open floor, Breakwater's twin piers, or Switchyard's angled rails. Enable floor rams,
+side drums, both, or neither. In exhibition and local versus, you can adjust the clock and immobilization count.
+Exhibition also lets you select a rival tactic: Press, Flank, Counter, or Cycle.
 
 ### Your first season
 
@@ -37,10 +38,23 @@ if hazards are enabled. In exhibition and local versus, you can adjust the clock
 4. Check your receipt and repair estimate in **Debrief**. Use **Service** to repair parts. If funds run out,
    finish a **Loaner event** to earn $400 without risking your own hardware or league record.
 5. Win the Wireworks Cup to unlock Beetleweight in **Hangar**. Each class keeps its own design and parts.
-   The Rivet Series requires two carbon flanks, two power packs, and a powered weapon.
+   Use **New build** in the career workshop for class-specific plans.
+
+| Division | Cap | Equipment beyond the standard build checks |
+| --- | ---: | --- |
+| Antweight | 150 g | None |
+| Beetleweight | 1.5 kg | Two carbon flanks, two packs, powered weapon |
+| Featherweight | 13.6 kg | Two Cleat drives, Pulse pack, powered weapon |
+| Lightweight | 30 kg | Powered weapons on both triggers, two packs including a Pulse |
+| Middleweight | 55 kg | Two Tug drives, Roll cage, powered weapon |
+| Heavyweight | 110 kg | Two drives per side, two packs, powered weapon |
+
+Scout rivals before choosing a loadout. When a sponsor renews, choose a larger signing payment or
+a higher bonus for hitting targets. After the world title, defend it or return to an earlier garage.
 
 Career autosaves to `user://career.json` and `user://career.backup.json`. Free Mode has five separate
 blueprint slots. Neither sandbox saves nor exhibition results spend career cash or wear down its parts.
+Old two-division saves upgrade on the next transaction. Existing Beetleweight champions unlock Featherweight.
 
 ### Workshop
 
@@ -50,6 +64,7 @@ Click a component, then a cell. Right-click to remove. Use **R** to rotate, **G*
 Use **Save** and **Load** with the selected slot. **Test arena** runs the current valid draft without changing it.
 Try **Split Shift**: hold group 1 to lower the fork and run both saws. Use group 2 for short bursts
 from the flame jet. Saw triggers can be reassigned separately. Give spinners time to reach speed.
+**Deadfall** strikes overhead with a hammer. Hold **Freight Jack**'s trigger to raise the cradle and release to lower it.
 
 ### Arena controls
 

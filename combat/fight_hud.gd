@@ -200,6 +200,10 @@ func _status(body: Fighter) -> String:
 			state = "LOST"
 		elif body.condition.power <= 0.0 and part.weapon != "wedge":
 			state = "Offline"
+		elif part.weapon == "hammer":
+			state = "Strike" if item.firing else ("%.1fs" % item.cooldown if item.cooldown > 0 else "Ready")
+		elif part.weapon == "lifter":
+			state = "%d%% up" % roundi(item.stroke * 100.0) if item.stroke > 0 else "Hold to raise"
 		elif part.weapon == "flame":
 			state = "%.1fs fuel" % item.fuel if item.fuel > 0 else "Empty"
 			if item.cooldown > 0.0 and item.fuel > 0.0:

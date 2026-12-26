@@ -5,7 +5,8 @@ extends RefCounted
 
 const VERSION := 1
 const ID_LIMIT := 100000000
-const PRESETS := {"flipper": "Kickstand", "wedge": "Slipstream", "saw": "Split Shift"}
+const PRESETS := {"flipper": "Kickstand", "wedge": "Slipstream", "saw": "Split Shift",
+	"hammer": "Deadfall", "lifter": "Freight Jack"}
 var display_name := "New build"
 var division := "lightweight"
 var parts: Array[Dictionary] = []
@@ -26,7 +27,9 @@ static func starter(kind: String = "flipper", division_id: String = "lightweight
 	for side in [0, 1]:
 		draft.place("plate" if kind == "flipper" else "composite", Vector2i(1 + 3 * side, 2))
 		draft.place("sprint" if kind == "wedge" else "drive", Vector2i(5 * side, 2))
-	if kind == "saw":
+	if kind == "hammer":
+		draft.attach("hammer", draft.place("mount", Vector2i(2, 0)), "pivot")
+	elif kind == "saw":
 		var base := draft.place("mount", Vector2i(2, 0))
 		var arm := draft.attach("fork", base, "pivot")
 		draft.attach("saw", arm, "left")

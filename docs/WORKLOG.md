@@ -89,3 +89,16 @@ machine paths outside the repository. See the [roadmap](../ROADMAP.md) for accep
   a second antweight season. Other checks covered zero cash, sponsor loss and renewal, save retry and recovery.
 - Inspected rendered registration and settlement at 1280×720. The qualifier receipt showed $180 prize
   money, $85 from the sponsor, and $50 estimated repairs, separate from the actual cash balance.
+
+## Phase 6 — World championship and expanded equipment
+
+- Completed the six-class ladder with 17 rival identities, 28 class entries, 14 sponsors, 30 components,
+  four AI tactics and three venues. Added an overhead hammer, powered lifter, and Switchyard's side drums.
+  Sponsors can offer a larger advance or a higher performance bonus on renewal.
+- Career v2 validates v1 against its original ladder before unlocking an earned Featherweight garage.
+  Verified the actual Phase 5 double-champion save in an isolated copy: no write on load, both titles
+  retained, next garage unlocked, new kit purchased, v2 resumed. Blueprint format stays at v1.
+- All 15 headless suites passed. The campaign drove 37 real bouts through the production controls,
+  won all six titles, restored the original garage and won a new qualifier. Separate rendered tests
+  covered weapon strikes, hazards, sponsor choices and trophy screens. The campaign renders menus,
+  not every physics frame; the actuator run on main rendered the hammer and lifter in combat.

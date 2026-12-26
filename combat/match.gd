@@ -22,6 +22,8 @@ var count_s := COUNT
 var difficulty := ArenaDriver.Skill.CLUB
 var venue := FoundryArena.Venue.FOUNDRY
 var hazards := false
+var drums := false
+var tactic := ArenaDriver.Tactic.PRESS
 var time_left := DURATION
 var immobilized: Array[float] = [0.0, 0.0]
 var report: Dictionary = {}
@@ -49,6 +51,7 @@ func set_presentation(steady: bool, sound: bool) -> void:
 func _enter_tree() -> void:
 	$Arena.venue = venue
 	$Arena.hazards = hazards
+	$Arena.drums = drums
 
 
 func _ready() -> void:
@@ -83,10 +86,12 @@ func restart() -> void:
 		immobilized[slot] = 0.0
 	time_left = duration_s
 	report = {}
-	for plate in arena.plates:
-		plate.reset()
+	for device in arena.devices:
+		device.reset()
 	_ai = ArenaDriver.new()
 	_ai.skill = difficulty
+	_ai.tactic = tactic
+	_ai.track = arena
 	_score = BoutScore.new()
 	controls.clear_taps()
 	camera.frame(fighters, 0.0, true)
@@ -110,6 +115,9 @@ func _pad_changed(device: int, connected: bool) -> void:
 func _update_legend() -> void:
 	_hud.legend(controls.pads, camera.reduced_motion, managed_round)
 	effects.reduced_motion = camera.reduced_motion
+	for device in arena.devices:
+		if device is SideDrum:
+			device.reduced_motion = camera.reduced_motion
 	for skin in _skins:
 		skin.reduced_motion = camera.reduced_motion
 
@@ -185,10 +193,10 @@ func _physics_process(delta: float) -> void:
 			_hud.feedback(1 - slot, fighters[1 - slot], hit, result)
 			impact.emit(slot, hit, result)
 	# Neutral venue damage never awards weapon hits to either driver.
-	for plate in arena.plates:
-		plate.advance(delta)
+	for device in arena.devices:
+		device.advance(delta)
 		for slot in 2:
-			var hit := plate.contact(fighters[slot])
+			var hit := device.contact(fighters[slot])
 			if hit:
 				var result := fighters[slot].receive(hit)
 				effects.burst(hit, not result.broken.is_empty())

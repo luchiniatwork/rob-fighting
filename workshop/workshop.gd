@@ -6,6 +6,7 @@ signal exit_requested
 
 ## Only the Free Mode sandbox opts out, before entering the tree.
 var unrestricted_sandbox := false
+var extra_plans: Array[RobotBlueprint] = []
 var ui := WorkshopView.new()
 var _draft := RobotBlueprint.starter()
 var _history: Array[RobotBlueprint] = []
@@ -36,6 +37,8 @@ func get_blueprint() -> RobotBlueprint:
 
 func _ready() -> void:
 	ui.build(self, unrestricted_sandbox)
+	for design in extra_plans:
+		ui.preset.add_item("Class / " + design.display_name)
 	ui.back.pressed.connect(exit_requested.emit)
 	ui.test.pressed.connect(test_current)
 	ui.title.text_changed.connect(_rename)
@@ -131,6 +134,8 @@ func _new_design(index: int) -> void:
 	draft.division = _draft.division
 	if index <= RobotBlueprint.PRESETS.size():
 		draft = RobotBlueprint.starter(RobotBlueprint.PRESETS.keys()[index - 1], _draft.division)
+	elif index > RobotBlueprint.PRESETS.size() + 1:
+		draft = extra_plans[index - RobotBlueprint.PRESETS.size() - 2].copy()
 	_apply(draft)
 
 
@@ -283,7 +288,7 @@ func _inspect_parent() -> void:
 func _attach(host: String) -> void:
 	var sockets := _sockets(host)
 	if sockets.is_empty():
-		_notify("Pick an arm base, fork arm or tool post first.", true)
+		_notify("Pick an arm base, fork or post first.", true)
 		return
 	var target := _socket if _selected == host else ""
 	if target == "":
@@ -418,7 +423,11 @@ func _refresh_tools() -> void:
 func _description(def: Dictionary) -> String:
 	var kg: float = _report.cap_kg * def.weight / 1000.0
 	var watts: int = def.get("supply", 0) - def.get("watts", 0)
-	return "%s  ·  $%d  ·  %+d W\n%d armor  ·  %.2f m high" % [PartCatalog.weight_text(kg), def.cost, watts, def.armor, def.height if def.has("height") else def.size.y]
+	var hint: String = def.get("hint", "")
+	if def.function == "drive":
+		hint = "%d N thrust   ·   %.1f m/s" % [def.thrust, def.speed]
+	return "%s  ·  $%d  ·  %+d W\n%d armor  ·  %.2f m high" % [PartCatalog.weight_text(kg), def.cost, watts, def.armor, def.height if def.has("height") else def.size.y] \
+		+ ("\n" + hint if hint else "")
 
 
 func _preview(cell: Vector2i) -> void:
@@ -428,7 +437,7 @@ func _preview(cell: Vector2i) -> void:
 	if _brush == "":
 		ui.hint.text = "Click to inspect  ·  Select a part from the rack to fit it"
 	elif PartCatalog.PARTS[_brush].has("plug"):
-		ui.hint.text = "Click an arm base, fork or tool post to attach %s" % PartCatalog.PARTS[_brush].label
+		ui.hint.text = "Click an edge-facing arm base for the hammer" if _brush == "hammer" else "Click a base, fork or post to attach %s" % PartCatalog.PARTS[_brush].label
 	else:
 		footprint = PartCatalog.footprint(_brush, _turns)
 		var next := _draft.copy()

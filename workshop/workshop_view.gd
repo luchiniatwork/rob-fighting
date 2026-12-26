@@ -12,10 +12,12 @@ const MINT := Color("62e8cf")
 const AMBER := Color("ffbd67")
 const BAD := Color("ff827a")
 const GROUPS := {
-	"Chassis": ["core", "rail", "brace", "skin", "plate", "composite", "bulkhead", "fin"],
-	"Systems": ["drive", "sprint", "torque", "pack", "cell"],
-	"Weapons": ["wedge", "flipper", "horizontal", "vertical"],
-	"Sockets": ["mount", "port", "fork", "saw", "flame"],
+	"Chassis": ["core", "rail", "brace", "spar", "fin"],
+	"Power": ["pack", "cell", "pulse"],
+	"Weapons": ["wedge", "flipper", "horizontal", "vertical", "lifter"],
+	"Sockets": ["mount", "port", "duplex", "fork", "saw", "flame", "hammer"],
+	"Armor": ["skin", "plate", "composite", "bulkhead", "flex", "cage"],
+	"Drive": ["drive", "sprint", "torque", "cleat"],
 }
 
 var back: Button
@@ -136,7 +138,7 @@ func _catalog(left: VBoxContainer) -> void:
 			var item := _button(items, def.label)
 			item.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			item.toggle_mode = true
-			var dimensions := str(def.plug).to_upper() if def.has("plug") else "%d × %d" % [def.cells.x, def.cells.y]
+			var dimensions := ("PIVOT" if def.plug == "striker" else str(def.plug).to_upper()) if def.has("plug") else "%d × %d" % [def.cells.x, def.cells.y]
 			var tag := _label(item, dimensions, MUTED, 13)
 			tag.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
 			tag.position.x -= 12

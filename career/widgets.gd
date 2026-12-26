@@ -128,6 +128,30 @@ func logo(root: Control) -> void:
 			badge.draw_colored_polygon(points, MINT if i < 2 else AMBER))
 
 
+# Riveted cup with twin handles; unearned cups retain a hollow silhouette.
+func trophy(root: Control, won: bool, scale_factor := 1.0) -> void:
+	var badge := Control.new()
+	badge.custom_minimum_size = Vector2(42, 40) * scale_factor
+	badge.size_flags_vertical = SIZE_SHRINK_CENTER
+	badge.mouse_filter = MOUSE_FILTER_IGNORE
+	root.add_child(badge)
+	badge.draw.connect(func() -> void:
+		badge.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE * scale_factor)
+		var metal := AMBER if won else LINE
+		var edge := Color("fff2c3") if won else MUTED
+		for x in [9, 33]:
+			badge.draw_circle(Vector2(x, 12), 7, metal, false, 3.0, true)
+		var bowl := PackedVector2Array([Vector2(8, 4), Vector2(34, 4), Vector2(30, 21),
+			Vector2(24, 26), Vector2(24, 31), Vector2(18, 31), Vector2(18, 26), Vector2(12, 21)])
+		badge.draw_colored_polygon(bowl, metal)
+		badge.draw_rect(Rect2(7, 2, 28, 4), edge)
+		badge.draw_rect(Rect2(12, 31, 18, 5), metal)
+		badge.draw_rect(Rect2(9, 36, 24, 2), edge)
+		badge.draw_circle(Vector2(21, 14), 5, WELL)
+		if won:
+			badge.draw_circle(Vector2(21, 14), 2.5, edge))
+
+
 func button(root: Control, value: String, command: String, argument := "", enabled := true, highlight := false) -> Button:
 	var node := Button.new()
 	node.text = value

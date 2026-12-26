@@ -2,6 +2,12 @@ class_name ArenaDriver
 extends RefCounted
 
 enum Skill { ROOKIE, CLUB, ACE }
+enum Tactic { PRESS, FLANK, COUNTER, CYCLE }
+
+var tactic := Tactic.PRESS
+var track: FoundryArena
+var _waited := 0.0
+var _last_hits := 0
 
 var skill := Skill.CLUB
 var _reaction := 0.0
@@ -46,16 +52,36 @@ func _drive(driver: Fighter, opponent: Fighter, delta: float) -> CombatCommand:
 		# Estimate intercept from closing range and compensate for our own skid.
 		lead = clampf((offset.length() - reach) / maxf(4.0, driver.spec.top_speed), 0.0, 0.55)
 		offset -= driver.global_basis.x * driver.linear_velocity.dot(driver.global_basis.x) * lead * 0.5
-	var local := driver.global_basis.inverse() * (offset + opponent.linear_velocity * lead)
+	var route := offset + opponent.linear_velocity * lead
+	if tactic == Tactic.FLANK:
+		# Choose a damaged drive when possible. Arc wider on approach, then
+		# aim at that cassette instead of turning straight back to centre.
+		var side := -1 if opponent.condition.drive.x < opponent.condition.drive.y else 1
+		route += opponent.global_basis.x * side * lerpf(0.48, 2.05, smoothstep(2.5, 6.0, offset.length()))
+		route += opponent.global_basis.z * 0.36
+	if track and (tactic != Tactic.PRESS or skill == Skill.ACE):
+		route = _avoid(driver.global_position, route)
+	var local := driver.global_basis.inverse() * route
 	var bearing := atan2(local.x, -local.z)
 	result.steering = clampf(bearing * 2.4, -1.0, 1.0)
 	if skill == Skill.ACE:
 		result.steering = clampf(bearing * 3.2 + driver.angular_velocity.y * 0.18, -1.0, 1.0)
 	result.throttle = clampf(1.3 - absf(bearing), 0.0, 1.0)
+	if tactic == Tactic.COUNTER:
+		# Hold the centre line to spin up or let a charge miss. Don't camp
+		# against an idle opponent, and never wait beside a side wall.
+		_waited += delta
+		if _waited < 0.85 and offset.length() > 4.4 and absf(driver.position.x) < 7:
+			result.throttle = 0.0
+			result.brake = true
+		elif offset.length() < 3.0:
+			_waited = 0.0
 	var in_range := absf(bearing) < 0.45 and offset.length() < reach + 0.18
 	if not driver.spec.has_layout():
 		result.primary = in_range
+	var hits := 0
 	for item in driver.condition.tools:
+		hits += item.hits
 		if not item.intact():
 			continue
 		var pose := driver.global_transform * item.pose
@@ -63,6 +89,15 @@ func _drive(driver: Fighter, opponent: Fighter, delta: float) -> CombatCommand:
 		match item.data.weapon:
 			"flipper":
 				if in_range:
+					result.trigger(item.data.group)
+			"hammer":
+				var pivot: Transform3D = driver.global_transform * item.data.pivot
+				var relative := opponent.linear_velocity - driver.linear_velocity
+				var intercept := pivot.affine_inverse() * (opponent.global_position + relative * 0.14)
+				if absf(intercept.x) < 0.81 and -intercept.z > 0.0 and -intercept.z < 1.85:
+					result.trigger(item.data.group)
+			"lifter":
+				if absf(bearing) < 0.42 and offset.length() < 2.35:
 					result.trigger(item.data.group)
 			"flame":
 				if aim.z < 0 and -aim.z < RobotWeapons.REACH + 0.9 and absf(aim.x) < 0.85:
@@ -72,6 +107,12 @@ func _drive(driver: Fighter, opponent: Fighter, delta: float) -> CombatCommand:
 				if aim.z < 0 and absf(aim.x) < 2.0 and offset.length() < 9.0:
 					result.trigger(item.data.group)
 
+	if tactic == Tactic.CYCLE and hits > _last_hits:
+		# Break contact to recover rotor speed or reset a striker. Do not
+		# back into the perimeter if already pinned there.
+		_last_hits = hits
+		if absf(driver.position.x) < 7.3 and absf(driver.position.z) < 4.8:
+			_reverse_time = 0.48
 	if result.throttle > 0.5 and driver.linear_velocity.length() < 0.65:
 		_stuck_time += delta
 		if _stuck_time > (0.95 if skill == Skill.ACE else 1.65):
@@ -80,3 +121,27 @@ func _drive(driver: Fighter, opponent: Fighter, delta: float) -> CombatCommand:
 	else:
 		_stuck_time = 0.0
 	return result
+
+
+func _avoid(origin: Vector3, route: Vector3) -> Vector3:
+	var line := route.slide(Vector3.UP)
+	if line.length_squared() < 4.0:
+		return route
+	if track.venue == FoundryArena.Venue.BREAKWATER:
+		var end := origin + line
+		if origin.x * end.x < 0 and absf(origin.z) > 3.0:
+			return Vector3(0, 0, signf(origin.z) * 1.6) - origin.slide(Vector3.UP)
+	for device in track.devices:
+		if device is LaunchPlate and device.cooldown > 0.75:
+			continue
+		var to_hazard := (device.global_position - origin).slide(Vector3.UP)
+		var along := to_hazard.dot(line.normalized())
+		if along <= 0 or along > minf(4.8, line.length()):
+			continue
+		var lateral := to_hazard.slide(line.normalized())
+		if lateral.length() < 1.6:
+			var side := line.normalized().cross(Vector3.UP)
+			if side.dot(device.global_position) > 0:
+				side = -side
+			return to_hazard + side * 2.2
+	return route

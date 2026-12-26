@@ -113,9 +113,10 @@ func _action(command: String, argument: String) -> void:
 		"fight", "exhibit":
 			_start_match(command == "exhibit")
 			return
-		"sign":
-			var cash := CareerDeals.signing(club.state, argument)
-			ok = club.sign(argument)
+		"sign", "performance":
+			var performance := command == "performance"
+			var cash := CareerDeals.signing(club.state, argument, performance)
+			ok = club.sign(argument, performance)
 			note = "Signed %s   /   +$%d" % [CareerDeals.OFFERS[argument].name, cash]
 		"buy":
 			ok = club.buy(argument)
@@ -145,7 +146,17 @@ func _action(command: String, argument: String) -> void:
 func _workshop() -> void:
 	view.hide()
 	practice = PRACTICE.instantiate()
-	practice.get_node("Workshop").set_blueprint(club.plan())
+	var editor := practice.get_node("Workshop") as Workshop
+	editor.set_blueprint(club.plan())
+	var division: String = club.state.division
+	var starter: String = CareerTour.CLASSES[division].kit
+	var options := ["saw", "hammer", "lifter", "drum", "bar", "flick"]
+	options.erase(starter)
+	options.push_front(starter)
+	for kind in options:
+		var design := CareerTour.kit(kind, division)
+		if CareerTour.entry_error(design, division).is_empty():
+			editor.extra_plans.append(design)
 	practice.exit_requested.connect(_save_plan)
 	add_child(practice)
 	var ui := practice.workshop.ui
@@ -154,7 +165,7 @@ func _workshop() -> void:
 	ui.division.disabled = true
 	ui.back.text = "‹  Save plan"
 	var help := Label.new()
-	help.text = "Plan only   ·   B  Parts   X  Remove   Y  Save"
+	help.text = "New build: class kits   ·   B Parts   X Remove   Y Save"
 	help.add_theme_color_override("font_color", WorkshopView.MINT)
 	ui.test.get_parent().add_child(help)
 	_discard = Button.new()
@@ -221,6 +232,15 @@ func _start_match(loan: bool) -> void:
 	view.hide()
 	bout = MATCH.instantiate()
 	bout.managed_round = true
+	if not loan:
+		var rules: Dictionary = CareerTour.CLASSES[club.state.division]
+		var rival_data: Dictionary = CareerTour.RIVALS[club.rival_id()]
+		bout.venue = rules.venue
+		bout.hazards = rules.get("rams", false)
+		bout.drums = rules.get("drums", false)
+		bout.tactic = rival_data.get("tactic", ArenaDriver.Tactic.PRESS)
+		if club.state.division in ["middleweight", CareerTour.WORLD]:
+			bout.difficulty = ArenaDriver.Skill.ACE
 	bout.configure(left, RobotAssembly.build(rival))
 	bout.finished.connect(_finish)
 	bout.exit_requested.connect(_leave_match)

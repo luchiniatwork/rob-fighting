@@ -73,8 +73,8 @@ func next_season() -> bool:
 	return _commit()
 
 
-func sign(id: String) -> bool:
-	return idle() and CareerDeals.sign(state, id) and _commit()
+func sign(id: String, performance := false) -> bool:
+	return idle() and CareerDeals.sign(state, id, performance) and _commit()
 
 
 func buy(id: String) -> bool:
@@ -113,6 +113,16 @@ func rival_id() -> String:
 	return CareerTour.opponent(state.division, team(), team().step)
 
 
+func rival_record() -> Array[int]:
+	var id := rival_id()
+	var tally: Array[int] = [0, 0, 0]
+	for division in state.teams:
+		if id in CareerTour.CLASSES[division].roster:
+			for i in 3:
+				tally[i] += state.teams[division].records[id][i]
+	return tally
+
+
 func rival_plan() -> RobotBlueprint:
 	var rival: Dictionary = CareerTour.RIVALS[rival_id()]
 	var draft := CareerTour.kit(rival.kit, state.division)
@@ -134,13 +144,13 @@ func register() -> int:
 func settle(id: int, report: Dictionary) -> bool:
 	if not _registered(id) or not _valid_report(report) or not CareerGarage.valid_damage(plan(), report.damage[0]):
 		return false
-	return _result(report.winner, report.method, report.damage[0], report.metrics[0].attacks)
+	return _result(report.winner, report.method, report.damage[0], report)
 
 
 func forfeit(id: int, damage: Dictionary = {}) -> bool:
 	if not _registered(id) or (not damage.is_empty() and not CareerGarage.valid_damage(plan(), damage)):
 		return false
-	return _result(1, "forfeit", damage, 0)
+	return _result(1, "forfeit", damage, {})
 
 
 func _registered(id: int) -> bool:
@@ -153,18 +163,22 @@ static func _valid_report(report: Dictionary) -> bool:
 			or not report.get("metrics") is Array or report.metrics.size() != 2 or not report.metrics[0] is Dictionary \
 			or not report.metrics[0].get("attacks") is int or report.metrics[0].attacks < 0:
 		return false
+	var control: Variant = report.metrics[0].get("control_s", 0.0)
+	if not (control is int or control is float) or not is_finite(control) or control < 0:
+		return false
 	if report.get("method") == "double_ko":
 		return report.winner == -1
 	return report.get("method") in ["ko", "decision"] and report.winner in [0, 1]
 
 
-func _result(winner: int, method: String, damage: Dictionary, attacks: int) -> bool:
+func _result(winner: int, method: String, damage: Dictionary, report: Dictionary) -> bool:
 	var division: String = state.division
 	var rules: Dictionary = CareerTour.CLASSES[division]
 	var step: int = team().step
 	var retired := method == "forfeit"
 	var wear := CareerGarage.wear(team(), state.pending.serials, damage, retired)
-	var deal := CareerDeals.settle(state, plan(), attacks, retired)
+	var deal := CareerDeals.settle(state, plan(), report)
+	var attacks: int = 0 if retired else report.metrics[0].attacks
 	var title := step == 5 and winner == 0
 	var bonus := 0
 	var prize: int = rules.purse if winner == 0 else 65
@@ -189,6 +203,10 @@ func _result(winner: int, method: String, damage: Dictionary, attacks: int) -> b
 	state.last = {"headline": outcome + "   /   " + method.replace("_", " ").to_upper(),
 		"news": news, "contract": deal.note, "fixture": fixture, "attacks": attacks,
 		"prize": prize, "fee": deal.pay, "bonus": bonus, "rep": change, "wear": wear}
+	if title and division == CareerTour.WORLD:
+		state.last.world = true
+		state.last.headline = "WORLD CHAMPION"
+		state.last.news = "Heavyweight crown secured. Defend your title or race an earlier class from Hangar."
 	state.pending = {}
 	return _commit()
 

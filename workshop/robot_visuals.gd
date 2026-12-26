@@ -45,8 +45,35 @@ func _detail(node: Node3D, part: Dictionary) -> void:
 	match part.definition:
 		"wedge", "flipper":
 			_ramp(node, size, part.definition == "flipper")
-		"drive", "torque", "sprint":
+		"drive", "torque", "sprint", "cleat":
 			_wheel(node, size)
+		"hammer":
+			for side in [-1, 1]:
+				_box(by_id[part.parent], Vector3(side * 0.13, 0.21, -0.13), Vector3(0.065, 0.16, 0.27), _paint)
+			_box(node, Vector3.BACK * ToolMotion.HAMMER_LENGTH * 0.5, Vector3(0.10, 0.10, ToolMotion.HAMMER_LENGTH), GUNMETAL)
+			_box(node, Vector3(0, 0.053, 0.46), Vector3(0.06, 0.015, 0.76), _paint)
+			_cylinder(node, Vector3(0, 0, ToolMotion.HAMMER_LENGTH), 0.088, 0.35, STEEL).rotation.z = PI / 2
+			_box(node, Vector3.ZERO, size, STEEL)
+			_box(node, Vector3(0, -0.125, 0), Vector3(size.x, 0.07, size.z), DARK)
+			for x in [-0.09, 0.09]:
+				_box(node, Vector3(x, 0.02, 0), Vector3(0.065, 0.29, size.z + 0.016), _paint)
+		"lifter":
+			_ramp(node, size, false)
+			for side in [-1, 1]:
+				_box(node, Vector3(0.28 * side, 0.026, 0), Vector3(0.17, 0.052, size.z), _paint).rotation.x = -0.19
+				_box(node, Vector3(0.28 * side, -0.04, -0.52), Vector3(0.17, 0.075, 0.05), LIGHT)
+		"duplex":
+			_box(node, Vector3.ZERO, size, GUNMETAL)
+			for x in [-0.23, 0.23]:
+				_cylinder(node, Vector3(x, top, -0.06), 0.09, 0.065, _paint)
+				_cylinder(node, Vector3(x, top + 0.035, -0.06), 0.046, 0.025, LAMP)
+		"cage":
+			_box(node, Vector3(0, -top + 0.06, 0), Vector3(size.x, 0.12, size.z), STEEL)
+			for x in [-0.19, 0.19]:
+				_box(node, Vector3(x, 0, 0), Vector3(0.10, size.y, size.z * 0.84), GUNMETAL)
+			_box(node, Vector3(0, top - 0.05, 0), Vector3(size.x, 0.1, size.z), _paint)
+			for x in [-0.12, 0.0, 0.12]:
+				_box(node, Vector3(x, top, 0), Vector3(0.05, 0.012, 0.20), LIGHT).rotation.y = 0.35
 		"fork":
 			_box(node, Vector3(0, 0, -0.03), Vector3(size.x, 0.09, 0.12), GUNMETAL)
 			for x in [-0.27, 0.27, 0.0]:
@@ -86,6 +113,16 @@ func _detail(node: Node3D, part: Dictionary) -> void:
 			_cylinder(node, Vector3(0, top - 0.06, 0), 0.119, 0.12, _paint)
 			_cylinder(node, Vector3(0, top, 0), 0.072, 0.01, DARK)
 			_cylinder(node, Vector3(0, top, 0), 0.032, 0.018, LAMP)
+		"pulse":
+			_box(node, Vector3.ZERO, size, DARK)
+			for i in [-1, 0, 1]:
+				var post := Vector3(i * 0.16, top, 0)
+				_cylinder(node, post, 0.072, 0.034, STEEL)
+				_cylinder(node, post, 0.049, 0.04, LAMP)
+		"flex":
+			_box(node, Vector3.ZERO, size, GUNMETAL)
+			for i in range(-2, 3):
+				_box(node, Vector3(0, top, i * 0.101), Vector3(0.21, 0.024, 0.067), STEEL if i != 0 else _paint)
 		"pack", "cell":
 			_box(node, Vector3.ZERO, size, GUNMETAL)
 			_box(node, Vector3(0, top, 0), Vector3(size.x - 0.06, 0.02, size.z - 0.04), DARK)
@@ -143,7 +180,7 @@ func _wheel(node: Node3D, size: Vector3) -> void:
 		_cylinder(hub, Vector3(x, 0, 0), 0.15, 0.016, STEEL).rotation.z = PI / 2.0
 		_cylinder(hub, Vector3(x, 0, 0), 0.11, 0.024, _paint).rotation.z = PI / 2.0
 		_cylinder(hub, Vector3(x, 0, 0), 0.05, 0.032, DARK).rotation.z = PI / 2.0
-		_box(node, Vector3(0, 0.06, side * 0.34), Vector3(size.x, 0.14, 0.10), STEEL)
+		_box(node, Vector3(0, 0.06, side * (size.z * 0.5 - 0.055)), Vector3(size.x, 0.14, 0.10), STEEL)
 
 
 func _ramp(node: Node3D, size: Vector3, active: bool) -> void:

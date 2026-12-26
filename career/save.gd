@@ -2,7 +2,8 @@ class_name CareerSave
 extends RefCounted
 ## One team, separate from the five sandbox slots. A successful rename is the
 ## commit point. Mirror the same revision, not the previous bout, for recovery.
-const VERSION := 1
+const VERSION := 2
+const LEGACY_CLASSES := ["antweight", "beetleweight"]
 const PATH := "user://career.json"
 const MIRROR := "user://career.backup.json"
 const MAX_BYTES := 2000000
@@ -101,7 +102,17 @@ static func _unpack(raw: String) -> Dictionary:
 		return {}
 	if json.parse(body) != OK or not json.data is Dictionary or not _integers(json.data):
 		return {}
-	return json.data
+	var data: Dictionary = json.data
+	# Validate the entire old ladder (including registration) before extending
+	# it. Never infer legacy from missing teams in a damaged current save.
+	# Keep _source byte-exact; the next normal transaction persists version 2.
+	if data.get("version") == 1:
+		if not _valid(data, 1, LEGACY_CLASSES):
+			return {}
+		if data.teams.has("beetleweight") and data.teams.beetleweight.cups > 0:
+			data.teams.featherweight = CareerTour.new_season("featherweight")
+		data.version = VERSION
+	return data
 
 
 # JSON parses numbers as floats. Career data uses whole percentages and
@@ -126,13 +137,17 @@ static func _number(value: Variant, low := 0, high := 1000000000) -> bool:
 
 
 static func valid(data: Dictionary) -> bool:
-	if data.get("version") != VERSION or not _number(data.get("revision"), 1) \
+	return _valid(data, VERSION, CareerTour.CLASSES.keys())
+
+
+static func _valid(data: Dictionary, version: int, classes: Array) -> bool:
+	if data.get("version") != version or not _number(data.get("revision"), 1) \
 			or not data.get("name") is String or data.name.strip_edges().is_empty() or data.name.length() > 22 \
 			or not _number(data.get("cash")) or not _number(data.get("rep")) or not _number(data.get("bouts")) \
 			or not data.get("teams") is Dictionary or data.get("division") not in data.teams:
 		return false
 	var unlocked := true
-	for division in CareerTour.CLASSES:
+	for division in classes:
 		if unlocked != data.teams.has(division):
 			return false
 		if unlocked:
@@ -140,9 +155,12 @@ static func valid(data: Dictionary) -> bool:
 				return false
 			unlocked = data.teams[division].cups > 0
 	for division in data.teams:
-		if division not in CareerTour.CLASSES:
+		if division not in classes:
 			return false
 	if not _valid_deal(data) or not _valid_debrief(data.get("last")) or not data.get("pending") is Dictionary:
+		return false
+	if data.last.has("world") and (data.last.world != true or not data.teams.has(CareerTour.WORLD)
+			or data.teams[CareerTour.WORLD].cups < 1):
 		return false
 	if data.pending.is_empty():
 		return true
@@ -192,7 +210,8 @@ static func _valid_deal(data: Dictionary) -> bool:
 	var deal: Dictionary = data.deal
 	if deal.is_empty():
 		return true
-	if deal.get("id") not in CareerDeals.OFFERS or data.renew != "" or deal.id in data.cooldown:
+	if deal.get("id") not in CareerDeals.OFFERS or data.renew != "" or deal.id in data.cooldown \
+			or not deal.get("performance", false) is bool:
 		return false
 	return _number(deal.get("played"), 0, CareerDeals.OFFERS[deal.id].term - 1) \
 		and _number(deal.get("met"), 0, deal.played)

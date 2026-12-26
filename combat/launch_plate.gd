@@ -1,11 +1,10 @@
 class_name LaunchPlate
-extends Node3D
+extends ArenaHazard
 ## Pressure-triggered floor ram. The striped ring is live; the piston retracts
 ## and its indicator goes dark for three seconds after firing.
 const RADIUS := 1.08
 const RELOAD := 3.0
 
-var cooldown := 0.0
 var _piston := Node3D.new()
 var _lamp := ArenaMetal.paint(Color("ff973c"), 0.12, 1.0)
 
