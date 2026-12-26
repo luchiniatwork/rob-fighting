@@ -4,6 +4,8 @@ extends Control
 signal test_requested(spec: RobotSpec)
 signal exit_requested
 
+## Only the Free Mode sandbox opts out, before entering the tree.
+var unrestricted_sandbox := false
 var ui := WorkshopView.new()
 var _draft := RobotBlueprint.starter()
 var _history: Array[RobotBlueprint] = []
@@ -33,9 +35,9 @@ func get_blueprint() -> RobotBlueprint:
 
 
 func _ready() -> void:
-	ui.build(self)
+	ui.build(self, unrestricted_sandbox)
 	ui.back.pressed.connect(exit_requested.emit)
-	ui.test.pressed.connect(_test)
+	ui.test.pressed.connect(test_current)
 	ui.title.text_changed.connect(_rename)
 	ui.title.text_submitted.connect(func(_text: String): ui.deck.grab_focus())
 	ui.title.focus_exited.connect(func(): ui.title.text = _draft.display_name)
@@ -62,6 +64,22 @@ func _ready() -> void:
 	_slots()
 	_refresh()
 	ui.deck.grab_focus()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not event is InputEventJoypadButton or not event.pressed or not is_visible_in_tree():
+		return
+	match event.button_index:
+		JOY_BUTTON_B:
+			if _brush != "" or _selected != "" or ui.title.has_focus():
+				_select("")
+			else:
+				exit_requested.emit()
+		JOY_BUTTON_LEFT_SHOULDER: ui.back.grab_focus()
+		JOY_BUTTON_RIGHT_SHOULDER: ui.deck.grab_focus()
+		JOY_BUTTON_Y: test_current()
+		_: return
+	get_viewport().set_input_as_handled()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -124,14 +142,19 @@ func _division(index: int) -> void:
 
 func _slots() -> void:
 	for i in BlueprintStore.SLOT_COUNT:
-		var saved := BlueprintStore.load_slot(i + 1)
+		var saved := BlueprintStore.load_slot(i + 1, false)
 		var label := saved.display_name if saved else "Empty"
+		if saved and RobotAssembly.build(saved) == null:
+			label = "No cap · " + label
 		ui.slot.set_item_text(i, "%02d  /  %s" % [i + 1, label])
 
 
 func _save() -> void:
 	var slot := ui.slot.selected + 1
-	var error := BlueprintStore.save_slot(slot, _draft)
+	if not unrestricted_sandbox and BlueprintStore.load_slot(slot) == null and BlueprintStore.load_slot(slot, false):
+		_notify("No-cap slot. Open unrestricted sandbox or choose another slot.", true)
+		return
+	var error := BlueprintStore.save_slot(slot, _draft, not unrestricted_sandbox)
 	if error != OK:
 		_notify("Cannot save: " + error_string(error), true)
 		return
@@ -141,7 +164,10 @@ func _save() -> void:
 
 func _load() -> void:
 	var slot := ui.slot.selected + 1
-	var saved := BlueprintStore.load_slot(slot)
+	var saved := BlueprintStore.load_slot(slot, not unrestricted_sandbox)
+	if saved == null and not unrestricted_sandbox and BlueprintStore.load_slot(slot, false):
+		_notify("Overweight design. Open unrestricted sandbox to load it.", true)
+		return
 	if saved == null:
 		_notify("Slot %02d is empty or invalid. Draft unchanged." % slot, true)
 		return
@@ -149,8 +175,8 @@ func _load() -> void:
 	_notify("Loaded %s. Undo restores the previous draft." % _draft.display_name)
 
 
-func _test() -> void:
-	var spec := RobotAssembly.build(_draft)
+func test_current() -> void:
+	var spec := RobotAssembly.build(_draft, not unrestricted_sandbox)
 	if spec != null:
 		_notify("%s ready for risk-free testing." % spec.display_name)
 		test_requested.emit(spec)
@@ -225,7 +251,7 @@ func _pick(cell: Vector2i, hit: String, remove: bool) -> void:
 
 
 func _commit_fit(next: RobotBlueprint, select_id: String) -> void:
-	var report := BlueprintValidator.check(next)
+	var report := BlueprintValidator.check(next, not unrestricted_sandbox)
 	if not report.fit_errors.is_empty():
 		_refresh_tools()
 		_notify(report.fit_errors[0], true)
@@ -315,14 +341,18 @@ func _delete(id: String) -> void:
 
 
 func _refresh() -> void:
-	_report = RobotAssembly.preview(_draft)
+	_report = RobotAssembly.preview(_draft, not unrestricted_sandbox)
 	var spec: RobotSpec = _report.spec
 	ui.deck.show_robot(spec)
 	ui.title.text = _draft.display_name
 	ui.undo.disabled = _history.is_empty()
 	ui.division.select(PartCatalog.CAPS_KG.keys().find(_draft.division))
-	ui.mass.text = "%s / %s" % [PartCatalog.weight_text(_report.mass_kg), PartCatalog.weight_text(_report.cap_kg)]
-	ui.meter(ui.mass_bar, _report.mass_kg, _report.cap_kg)
+	ui.mass_bar.visible = not unrestricted_sandbox
+	if unrestricted_sandbox:
+		ui.mass.text = "%s  /  No cap" % PartCatalog.weight_text(_report.mass_kg)
+	else:
+		ui.mass.text = "%s / %s" % [PartCatalog.weight_text(_report.mass_kg), PartCatalog.weight_text(_report.cap_kg)]
+		ui.meter(ui.mass_bar, _report.mass_kg, _report.cap_kg)
 	ui.power.text = "%d / %d W" % [_report.draw_w, _report.supply_w]
 	ui.meter(ui.power_bar, _report.draw_w, _report.supply_w)
 	ui.runtime.text = "%d s  ·  %d Wh" % [int(_report.endurance_s), _report.capacity_wh]
@@ -403,7 +433,7 @@ func _preview(cell: Vector2i) -> void:
 		footprint = PartCatalog.footprint(_brush, _turns)
 		var next := _draft.copy()
 		next.place(_brush, cell, _turns, _group)
-		var errors: PackedStringArray = BlueprintValidator.check(next).fit_errors
+		var errors: PackedStringArray = BlueprintValidator.check(next, not unrestricted_sandbox).fit_errors
 		if not errors.is_empty():
 			reason = errors[0]
 		ui.hint.text = reason if reason != "" else "Click to fit  ·  R rotates clockwise  ·  Esc cancels"

@@ -8,6 +8,7 @@ const TEAM := [Color("55eeff"), Color("ff995a")]
 const ROWS := 6
 
 var _local := false
+var _count_s := CombatMatch.COUNT
 var _title: Array[Label] = []
 var _tool: Array[Label] = []
 var _last_tools: Array[String] = ["", ""]
@@ -123,7 +124,8 @@ func _tag(slot: int) -> String:
 	return "P1" if not slot else ("P2" if _local else "CPU")
 
 
-func begin(specs: Array[RobotSpec], local: bool) -> void:
+func begin(specs: Array[RobotSpec], local: bool, count_s := CombatMatch.COUNT) -> void:
+	_count_s = count_s
 	_local = local
 	_veil.hide()
 	_until.fill(0.0)
@@ -262,7 +264,7 @@ func refresh(seconds: float, fighters: Array[Fighter], counts: Array[float]) -> 
 		elif state.power < 1.0:
 			status = "Power limited to %d%%" % roundi(state.power * 100.0)
 		if counts[slot] >= 0.35:
-			status = "COUNT OUT   %d s    /    %s" % [ceili(CombatMatch.COUNT - counts[slot]), status]
+			status = "COUNT OUT   %d s    /    %s" % [ceili(_count_s - counts[slot]), status]
 		_alert[slot].text = status
 
 
@@ -276,7 +278,7 @@ func show_result(report: Dictionary) -> void:
 	var slot: int = report.winner
 	_headline.text = _title[slot].text + "   WINS"
 	_headline.add_theme_color_override("font_color", TEAM[slot])
-	_details.text = "Knockout   /   No controlled mobility for 10 seconds"
+	_details.text = "Knockout   /   No controlled mobility for %d seconds" % _count_s
 	if report.method == "decision":
 		var votes := 0
 		var lines := PackedStringArray()

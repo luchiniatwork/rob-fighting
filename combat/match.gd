@@ -11,10 +11,17 @@ const COUNT := 10.0
 
 var fighters: Array[Fighter] = []
 var controls := CombatInput.new()
+var previous_pads: Array[int] = []
 var local_versus := false
 ## The series or career host owns rematches and opponent selection.
 ## Set before add_child. The exit signal returns control to that host.
 var managed_round := false
+## Set per scene before add_child. Standalone and official defaults stay intact.
+var duration_s := DURATION
+var count_s := COUNT
+var difficulty := ArenaDriver.Skill.CLUB
+var venue := FoundryArena.Venue.FOUNDRY
+var hazards := false
 var time_left := DURATION
 var immobilized: Array[float] = [0.0, 0.0]
 var report: Dictionary = {}
@@ -24,6 +31,7 @@ var _score: BoutScore
 var effects := ImpactEffects.new()
 var _skins: Array[FighterSkin] = []
 
+@onready var arena: FoundryArena = $Arena
 @onready var camera: FightCamera = $Camera
 @onready var _hud: FightHud = $HUD
 
@@ -33,13 +41,23 @@ func configure(left: RobotSpec, right: RobotSpec, local_versus: bool = false) ->
 	self.local_versus = local_versus
 
 
+func set_presentation(steady: bool, sound: bool) -> void:
+	$Camera.reduced_motion = steady
+	effects.sound_enabled = sound
+
+
+func _enter_tree() -> void:
+	$Arena.venue = venue
+	$Arena.hazards = hazards
+
+
 func _ready() -> void:
 	if _specs.is_empty():
 		configure(RobotAssembly.build(RobotBlueprint.starter("flipper")),
 			RobotAssembly.build(RobotBlueprint.starter("wedge")))
 	add_child(effects)
 	Input.joy_connection_changed.connect(_pad_changed)
-	controls.assign(Input.get_connected_joypads(), local_versus)
+	controls.resume(Input.get_connected_joypads(), local_versus, previous_pads)
 	restart()
 
 
@@ -63,13 +81,16 @@ func restart() -> void:
 		_skins.append(skin)
 		fighters.append(body)
 		immobilized[slot] = 0.0
-	time_left = DURATION
+	time_left = duration_s
 	report = {}
+	for plate in arena.plates:
+		plate.reset()
 	_ai = ArenaDriver.new()
+	_ai.skill = difficulty
 	_score = BoutScore.new()
 	controls.clear_taps()
 	camera.frame(fighters, 0.0, true)
-	_hud.begin(_specs, local_versus)
+	_hud.begin(_specs, local_versus, count_s)
 	_update_legend()
 	_refresh()
 
@@ -163,6 +184,15 @@ func _physics_process(delta: float) -> void:
 			effects.burst(hit, not result.broken.is_empty())
 			_hud.feedback(1 - slot, fighters[1 - slot], hit, result)
 			impact.emit(slot, hit, result)
+	# Neutral venue damage never awards weapon hits to either driver.
+	for plate in arena.plates:
+		plate.advance(delta)
+		for slot in 2:
+			var hit := plate.contact(fighters[slot])
+			if hit:
+				var result := fighters[slot].receive(hit)
+				effects.burst(hit, not result.broken.is_empty())
+				_hud.feedback(slot, fighters[slot], hit, result)
 	for slot in 2:
 		var body := fighters[slot]
 		body.remember_motion()
@@ -174,8 +204,8 @@ func _physics_process(delta: float) -> void:
 		time_left = 0.0
 	_refresh()
 	# Both counts use the same physics sample. A KO on the horn takes priority.
-	var left_out := immobilized[0] + 0.00001 >= COUNT
-	var right_out := immobilized[1] + 0.00001 >= COUNT
+	var left_out := immobilized[0] + 0.00001 >= count_s
+	var right_out := immobilized[1] + 0.00001 >= count_s
 	if left_out and right_out:
 		_finish(-1, "double_ko")
 	elif left_out or right_out:
@@ -221,7 +251,7 @@ func _finish(winner: int, method: String, ballots: Array[Dictionary] = []) -> vo
 	report = {
 		"winner": winner,
 		"method": method,
-		"elapsed": DURATION - time_left,
+		"elapsed": duration_s - time_left,
 		"ballots": ballots,
 		"local_versus": local_versus,
 		"damage": [fighters[0].condition.snapshot(), fighters[1].condition.snapshot()],

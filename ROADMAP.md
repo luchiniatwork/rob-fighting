@@ -37,9 +37,9 @@ and unanimous decisions. Compare glancing and centered impacts. Verify fast weap
 
 ## 4 — Free Mode
 
-- [ ] Add a robot library, unrestricted sandbox, practice, and AI exhibitions.
-- [ ] Offer opponent difficulty, arena, hazard, and match settings. Add a second arena.
-- [ ] Set up local versus, independent player devices, single matches, and best-of-three/five series.
+- [x] Add a robot library, unrestricted sandbox, practice, and AI exhibitions.
+- [x] Offer opponent difficulty, arena, hazard, and match settings. Add a second arena.
+- [x] Set up local versus, independent player devices, single matches, and best-of-three/five series.
 
 **Exit:** From the menu, choose or build robots, finish matches, rematch, and return to the menu.
 Verify no wear or spending leaks into a career.

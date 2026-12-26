@@ -58,8 +58,8 @@ var state: Label
 var message: Label
 
 
-func build(root: Control) -> void:
-	root.theme = _theme()
+func build(root: Control, unrestricted := false) -> void:
+	root.theme = make_theme()
 	var background := ColorRect.new()
 	background.color = BG
 	root.add_child(background)
@@ -70,7 +70,7 @@ func build(root: Control) -> void:
 	content.offset_right = -16
 	content.offset_top = 14
 	content.offset_bottom = -14
-	_header(content)
+	_header(content, unrestricted)
 	var main := _row(content, 12)
 	main.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_catalog(_panel(main, 254))
@@ -84,14 +84,14 @@ func build(root: Control) -> void:
 	message = _label(status, "", TEXT, 15)
 	message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	message.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_label(status, "Esc   Cancel / Back", MUTED, 14)
+	_label(status, "Esc / B   Cancel / Back", MUTED, 14)
 
 
-func _header(content: VBoxContainer) -> void:
+func _header(content: VBoxContainer, unrestricted: bool) -> void:
 	var header := _row(content, 8)
 	header.custom_minimum_size.y = 44
 	back = _button(header, "‹  Back")
-	_label(header, "  WORKSHOP  ", AMBER, 22)
+	_label(header, "  NO CAP  " if unrestricted else "  WORKSHOP  ", AMBER, 22)
 	title = LineEdit.new()
 	title.placeholder_text = "Robot name"
 	title.tooltip_text = "Name this design (up to 28 characters)"
@@ -169,7 +169,7 @@ func _workbench(bench: VBoxContainer) -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.custom_minimum_size.y = 26
 	hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	var keys := _label(bench, "Arrows  Move    ·    Enter  Select / fit    ·    Q / E  Parts    ·    Right click  Remove", MUTED, 14)
+	var keys := _label(bench, "Arrows  Move   ·   Enter/A  Fit   ·   Q/E  Parts   ·   Right click  Remove   ·   LB/RB  Menu/deck", MUTED, 14)
 	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
@@ -287,7 +287,7 @@ func _option(root: Control) -> OptionButton:
 	return option
 
 
-func _theme() -> Theme:
+static func make_theme() -> Theme:
 	var theme := Theme.new()
 	theme.default_font_size = 15
 	var focus := _box(BG, TEXT)
@@ -306,7 +306,7 @@ func _theme() -> Theme:
 	return theme
 
 
-func _box(fill: Color, edge: Color, pad: int = 10) -> StyleBoxFlat:
+static func _box(fill: Color, edge: Color, pad: int = 10) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = fill
 	box.border_color = edge

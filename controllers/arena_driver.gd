@@ -1,11 +1,30 @@
 class_name ArenaDriver
 extends RefCounted
 
+enum Skill { ROOKIE, CLUB, ACE }
+
+var skill := Skill.CLUB
+var _reaction := 0.0
+var _held := CombatCommand.new()
 var _stuck_time := 0.0
 var _reverse_time := 0.0
 
 
 func command(driver: Fighter, opponent: Fighter, delta: float) -> CombatCommand:
+	# Rookies only reassess a few times per second. All levels operate the
+	# same controls; no skill-dependent changes to assembly or forces.
+	if skill == Skill.ROOKIE:
+		_reaction -= delta
+		if _reaction > 0.0:
+			return _held
+		_reaction = 0.32
+		_held = _drive(driver, opponent, _reaction)
+		_held.throttle *= 0.67
+		return _held
+	return _drive(driver, opponent, delta)
+
+
+func _drive(driver: Fighter, opponent: Fighter, delta: float) -> CombatCommand:
 	var result := CombatCommand.new()
 	if not driver.mobile:
 		if driver.global_basis.y.y < 0.0:
@@ -21,9 +40,17 @@ func command(driver: Fighter, opponent: Fighter, delta: float) -> CombatCommand:
 
 	# Lead a moving target, then turn on the spot if the nose isn't lined up.
 	var lead := clampf((offset.length() - reach) * 0.06, 0.0, 0.4)
+	if skill == Skill.ROOKIE:
+		lead = 0.0
+	elif skill == Skill.ACE:
+		# Estimate intercept from closing range and compensate for our own skid.
+		lead = clampf((offset.length() - reach) / maxf(4.0, driver.spec.top_speed), 0.0, 0.55)
+		offset -= driver.global_basis.x * driver.linear_velocity.dot(driver.global_basis.x) * lead * 0.5
 	var local := driver.global_basis.inverse() * (offset + opponent.linear_velocity * lead)
 	var bearing := atan2(local.x, -local.z)
 	result.steering = clampf(bearing * 2.4, -1.0, 1.0)
+	if skill == Skill.ACE:
+		result.steering = clampf(bearing * 3.2 + driver.angular_velocity.y * 0.18, -1.0, 1.0)
 	result.throttle = clampf(1.3 - absf(bearing), 0.0, 1.0)
 	var in_range := absf(bearing) < 0.45 and offset.length() < reach + 0.18
 	if not driver.spec.has_layout():
@@ -47,8 +74,8 @@ func command(driver: Fighter, opponent: Fighter, delta: float) -> CombatCommand:
 
 	if result.throttle > 0.5 and driver.linear_velocity.length() < 0.65:
 		_stuck_time += delta
-		if _stuck_time > 1.65:
-			_reverse_time = 0.75
+		if _stuck_time > (0.95 if skill == Skill.ACE else 1.65):
+			_reverse_time = 0.45 if skill == Skill.ACE else 0.75
 			_stuck_time = 0.0
 	else:
 		_stuck_time = 0.0

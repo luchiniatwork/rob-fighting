@@ -33,6 +33,19 @@ func assign(devices: Array[int], local: bool) -> void:
 			pads[1] = devices[1]
 
 
+# Series transitions create a new scene. Preserve surviving devices even
+# if hotplug changed their enumeration order while the score was visible.
+func resume(devices: Array[int], local: bool, previous: Array[int]) -> void:
+	if previous.size() != 2:
+		assign(devices, local)
+		return
+	clear()
+	for slot in 2:
+		pads[slot] = previous[slot] if previous[slot] in devices else -1
+	for device in devices:
+		connect_pad(device, local)
+
+
 # A single pad moves from P1 to P2 in versus. Keep each device's held
 # actions with that device; do not replay taps or retain removed devices.
 func switch_mode(devices: Array[int], local: bool) -> void:

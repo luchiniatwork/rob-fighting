@@ -4,6 +4,7 @@ extends Node3D
 const CAP := 72
 const RATE := 22050
 var reduced_motion := false
+var sound_enabled := true
 var _sparks := ArenaMetal.paint(Color("ff6e11"))
 var _hot := ArenaMetal.paint(Color("ffe075"))
 var _scrap := ArenaMetal.paint(Color("9a704f"), 0.44)
@@ -41,7 +42,7 @@ func burst(hit: CombatImpact, broken: bool) -> void:
 	_sound.pitch_scale = _rng.randf_range(0.9, 1.12) * (1.55 - force * 0.72)
 	# The headless display can run hundreds of rounds without pumping the
 	# audio driver. Don't queue inaudible playbacks there.
-	if DisplayServer.get_name() != "headless":
+	if sound_enabled and DisplayServer.get_name() != "headless":
 		_sound.play()
 	var count := 4 + roundi(14 * force)
 	if reduced_motion:

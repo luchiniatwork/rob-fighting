@@ -22,7 +22,7 @@ run() {
 
 run --editor --quit
 run --quit-after 10
-for suite in combat combat_qa workshop_rules workshop_flow practice damage build_qa; do
+for suite in combat combat_qa workshop_rules workshop_flow practice damage build_qa free_library free_arena free_flow; do
     printf '%s: ' "$suite"
     export XDG_DATA_HOME="$scratch/data/$suite"
     run --fixed-fps 60 --script "res://tests/$suite.gd"

@@ -168,6 +168,21 @@ func _gui_input(event: InputEvent) -> void:
 			if valid or (id != "" and _brush_size == Vector2i.ZERO):
 				picked.emit(cell, id, event.button_index == MOUSE_BUTTON_RIGHT)
 			accept_event()
+	elif event is InputEventJoypadButton and event.pressed:
+		var step := Vector2i.ZERO
+		match event.button_index:
+			JOY_BUTTON_DPAD_UP: step = Vector2i.UP
+			JOY_BUTTON_DPAD_DOWN: step = Vector2i.DOWN
+			JOY_BUTTON_DPAD_LEFT: step = Vector2i.LEFT
+			JOY_BUTTON_DPAD_RIGHT: step = Vector2i.RIGHT
+			JOY_BUTTON_A: picked.emit(cursor, "", false)
+			_: return
+		# At the edge, let Godot move focus to the surrounding tools.
+		if not Rect2i(Vector2i.ZERO, GRID).has_point(cursor + step):
+			return
+		if step != Vector2i.ZERO:
+			move_cursor(cursor + step)
+		accept_event()
 	elif event is InputEventKey and event.pressed:
 		match event.keycode:
 			KEY_UP: move_cursor(cursor + Vector2i.UP)

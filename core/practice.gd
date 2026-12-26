@@ -7,6 +7,8 @@ const MATCH := preload("res://combat/match.tscn")
 
 @onready var workshop: Workshop = $Workshop
 var bout: CombatMatch
+var steady := false
+var sound := true
 
 
 func _ready() -> void:
@@ -24,6 +26,7 @@ func _test(spec: RobotSpec) -> void:
 	workshop.hide()
 	workshop.process_mode = PROCESS_MODE_DISABLED
 	bout = MATCH.instantiate()
+	bout.set_presentation(steady, sound)
 	bout.configure(spec, RobotAssembly.build(opponent))
 	bout.exit_requested.connect(_return_to_deck)
 	add_child(bout)

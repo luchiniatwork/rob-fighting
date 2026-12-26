@@ -4,7 +4,7 @@ A PC robot combat game built with Godot 4.8 and typed GDScript. Run the team, bu
 then drive it into a 3D arena. The design goal: you should recognize a bad engineering decision
 the moment a rival knocks the wheel off.
 
-**Status:** Playable workshop and practice arena. Build a robot and test it against AI or a second player.
+**Status:** Free Mode is playable. Career is in development.
 Follow the [roadmap](ROADMAP.md) and [test log](docs/WORKLOG.md) for verified progress.
 
 ## Play the prototype
@@ -16,12 +16,27 @@ godot --headless --editor --path . --quit
 godot --path .
 ```
 
-The game opens in the workshop. Pick a starter from **New build**, or start with an empty deck.
+Use **Arrows / D-pad** to move, **Enter / A** to select, and **Esc / B** to go back.
+
+- **Robot library** → **Open sandbox** to build, or **Practice now** to drive. All parts are available.
+  Switch to **No cap** to try overweight designs. These are restricted to unrestricted practice.
+- **Exhibition** pits your choice of machines against three AI difficulty levels.
+- **Local versus** lets two players pick builds independently. Try a single bout or race to two or three wins.
+  Draws do not add wins. Each new round restores the robots.
+
+Choose Foundry's open floor or weave between Breakwater's piers. Gold floor rams launch robots on contact
+if hazards are enabled. In exhibition and local versus, you can adjust the clock and immobilization count.
+
+### Workshop
+
+Pick a starter from **New build**, or start with an empty deck.
 Click a component, then a cell. Right-click to remove. Use **R** to rotate, **G** to change trigger group,
 **Ctrl+Z** to undo, and **V** to change the view. Select a tool post or fork to fit a socket attachment.
 Use **Save** and **Load** with the selected slot. **Test arena** runs the current valid draft without changing it.
 Try **Split Shift**: hold group 1 to lower the fork and run both saws. Use group 2 for short bursts
 from the flame jet. Saw triggers can be reassigned separately. Give spinners time to reach speed.
+
+### Arena controls
 
 | Action | P1 | P2 (local) | Gamepad |
 | --- | --- | --- | --- |
@@ -30,24 +45,20 @@ from the flame jet. Saw triggers can be reassigned separately. Give spinners tim
 | Tool group 2 | E | K | X |
 | Brake | F | M | B |
 
-Use **Tab** (Back) for local versus, **R** (Start) to restart, **V** for a steady camera, and **Esc** (Y) to return to the editor.
+Use **V** for a steady camera. **Esc / Y** leaves a bout or continues from a result.
+In practice only, **Tab / Back** toggles local play and **R / Start** restarts.
 One gamepad in local play belongs to P2. Two gamepads control separate robots.
 
 Drive close before firing the flipper. Use it again if you land upside down. A wedge works passively.
-An overturned robot has 10 seconds to recover. Three judges decide if time runs out.
+By default, an overturned robot has 10 seconds to recover. Three judges decide if time runs out.
 Use **Left/Right** on the results screen to page through damaged parts and lost attachments.
+
+## Tests
 
 On Linux, run `tests/run.sh` for a headless import, startup check, and isolated gameplay suites.
 Set `GODOT` to an absolute executable path if necessary. Use disposable save directories for persistence tests.
 For a rendered run, use a fresh `XDG_DATA_HOME` and run
 `godot --path . --fixed-fps 60 --script res://tests/practice.gd -- --capture`.
-
-## Planned modes
-
-- **Career:** Win sponsors, budget for parts, scout rivals, and fight from antweight to heavyweight.
-  Repairs, contracts, and promotion turn the last bout into the next design problem.
-- **Free Mode:** Experiment without spending career funds, face AI in exhibitions, or play local
-  versus on a shared screen. Use two gamepads or a keyboard and a gamepad.
 
 ## How the game fits together
 

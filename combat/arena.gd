@@ -4,6 +4,12 @@ extends Node3D
 const Metal := preload("res://combat/metal.gd")
 const LIMIT := Vector2(10.0, 7.0)
 const DECK := preload("res://combat/deck.svg")
+const BREAKWATER_DECK := preload("res://combat/breakwater.svg")
+enum Venue { FOUNDRY, BREAKWATER }
+
+var venue := Venue.FOUNDRY
+var hazards := false
+var plates: Array[LaunchPlate] = []
 
 var _shadow := Metal.paint(Color("17202c"), 0.4)
 var _steel := Metal.paint(Color("394b62"), 0.5)
@@ -16,17 +22,47 @@ func _ready() -> void:
 	_lighting()
 	_solid(self, Vector3(20, 1, 14), Vector3.DOWN * 0.5, Fighter.TRACK_LAYER)
 	var paint := Metal.paint(Color("d8dbdc"), 0.08)
-	paint.albedo_texture = DECK
+	paint.albedo_texture = BREAKWATER_DECK if venue == Venue.BREAKWATER else DECK
 	paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	var floor_mesh := PlaneMesh.new()
 	floor_mesh.size = LIMIT * 2.0
 	Metal.place(self, floor_mesh, Vector3.ZERO, paint)
 	Metal.box(self, Vector3(48, 0.5, 48), Vector3.DOWN * 1.1, _shadow)
+	if venue == Venue.BREAKWATER:
+		_steel = Metal.paint(Color("28545d"), 0.35)
+		_strip = Metal.paint(Color("64ffdc"), 0.1, 1.2)
+		for sign_z in [-1, 1]:
+			_pier(sign_z)
+	if hazards:
+		for sign_z in [-1, 1]:
+			var plate := LaunchPlate.new()
+			plate.position.z = sign_z * (2.45 if venue == Venue.BREAKWATER else 3.15)
+			add_child(plate)
+			plates.append(plate)
 	for i in 4:
 		var side := Node3D.new()
 		add_child(side)
 		side.rotation.y = i * PI * 0.5
 		_perimeter(side, i % 2 == 0)
+
+
+# Two mooring piers narrow the central crossing even with floor rams off.
+func _pier(sign_z: int) -> void:
+	var pier := Node3D.new()
+	add_child(pier)
+	pier.position.z = sign_z * 5.4
+	pier.rotation.y = PI if sign_z < 0 else 0.0
+	_solid(pier, Vector3(4.5, 1.1, 3.2), Vector3.UP * 0.45, 2)
+	Metal.box(pier, Vector3(4.5, 0.96, 3.2), Vector3.UP * 0.48, _steel)
+	Metal.box(pier, Vector3(4.4, 0.07, 3.1), Vector3.UP * 0.965, _shadow)
+	for side in [-1, 1]:
+		var at := Vector3(1.72 * side, 1.04, -0.95)
+		Metal.cylinder(pier, 0.34, 0.14, at, _concrete)
+		Metal.cylinder(pier, 0.22, 0.16, at, _steel)
+		Metal.box(pier, Vector3(0.07, 0.05, 2.7), Vector3(2.07 * side, 1, 0), _strip)
+	for i in 10:
+		Metal.box(pier, Vector3(0.13, 0.04, 1.9), Vector3(i * 0.24 - 1.08, 1, 0), _steel)
+		Metal.box(pier, Vector3(0.21, 0.6, 0.04), Vector3(i * 0.44 - 1.98, 0.48, -1.6), _warning).rotation.z = -0.45
 
 
 func _lighting() -> void:

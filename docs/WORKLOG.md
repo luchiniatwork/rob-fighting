@@ -63,3 +63,15 @@ machine paths outside the repository. See the [roadmap](../ROADMAP.md) for accep
 - All seven headless suites passed, including 32 independent and follow-up build checks. A rendered 1024×768
   run also passed. Inspected the rewired arm and front/rear flame jets with both readouts visible.
   Audio playback was observed through the dummy driver, not evaluated by ear.
+
+## Phase 4 — Free Mode
+
+- Added the main menu, settings, slot library, optional no-cap practice, AI exhibitions and local series.
+  Managed rounds block the opponent-switch and restart shortcuts; the host handles progression.
+  Breakwater adds twin piers. Both venues support pressure-triggered floor rams.
+- All ten suites passed. Free Mode checks include a complete menu-to-KO match with real drive inputs,
+  a tied round in a series, first to two/three wins, rematches, early exit, controller assignment, and
+  rejection of overweight entries outside unrestricted practice. A sentinel profile remained byte-identical.
+- Rendered the menu, workshop, exhibitions, local matches, series, and results in software. Checked the
+  main screen, exhibition setup, and Breakwater at 1280×720. The implementation run also covered 1024×768.
+  Test again with a real career save during Phase 5.
