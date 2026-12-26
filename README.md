@@ -4,7 +4,7 @@ A PC robot combat game built with Godot 4.8 and typed GDScript. Run the team, bu
 then drive it into a 3D arena. The design goal: you should recognize a bad engineering decision
 the moment a rival knocks the wheel off.
 
-**Status:** Playable combat prototype. Launch a flipper against an AI wedge, or switch to local versus.
+**Status:** Playable workshop and practice arena. Build a robot and test it against AI or a second player.
 Follow the [roadmap](ROADMAP.md) and [test log](docs/WORKLOG.md) for verified progress.
 
 ## Play the prototype
@@ -16,19 +16,28 @@ godot --headless --editor --path . --quit
 godot --path .
 ```
 
+The game opens in the workshop. Pick a starter from **New build**, or start with an empty deck.
+Click a component, then a cell. Right-click to remove. Use **R** to rotate, **G** to change trigger group,
+**Ctrl+Z** to undo, and **V** to change the view. Select a tool post or fork to fit a socket attachment.
+Use **Save** and **Load** with the selected slot. **Test arena** runs the current valid draft without changing it.
+The flipper and wedge are functional. Saws, spinners, and flame are drive-test builds until Phase 3.
+
 | Action | P1 | P2 (local) | Gamepad |
 | --- | --- | --- | --- |
 | Drive and steer | WASD | Arrows | Left stick or D-pad |
 | Use tool | Space | Enter | A |
 | Brake | F | M | B |
 
-Use **Tab** (Back) for local versus, **R** (Start) to restart, **V** for a steady camera, and **Esc** (Y) to exit.
+Use **Tab** (Back) for local versus, **R** (Start) to restart, **V** for a steady camera, and **Esc** (Y) to return to the editor.
 One gamepad in local play belongs to P2. Two gamepads control separate robots.
 
 Drive close before firing the flipper. Use it again if you land upside down. A wedge works passively.
 An overturned robot has 10 seconds to recover. Three judges decide if time runs out.
 
-Run the combat regression suite with `godot --headless --path . --fixed-fps 60 --script res://tests/combat.gd`.
+On Linux, run `tests/run.sh` for a headless import, startup check, and isolated gameplay suites.
+Set `GODOT` to an absolute executable path if necessary. Use disposable save directories for persistence tests.
+For a rendered run, use a fresh `XDG_DATA_HOME` and run
+`godot --path . --fixed-fps 60 --script res://tests/practice.gd -- --capture`.
 
 ## Planned modes
 

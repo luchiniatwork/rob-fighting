@@ -14,6 +14,8 @@ var command := CombatCommand.new()
 var mobile := false
 var reloading := 0.0
 var nose_length: float
+var _hinge: Vector3
+var _blade_length := EXTENSION
 var tool_profile: PackedVector3Array
 var axles: Array[Vector3] = []
 var tyre_radius: float
@@ -45,32 +47,52 @@ func assemble(build: RobotSpec) -> void:
 	var wheel := CylinderShape3D.new()
 	wheel.height = 0.21
 	wheel.radius = tyre_radius
+	# The grid's drive cassettes sit inside the footprint. Two support
+	# contacts per side keep the low chassis stable over the floor.
+	var track := half.x - 0.135 if spec.has_layout() else half.x + 0.065
 	for x in [-1, 1]:
 		for z in [-1, 1]:
-			var axle := Vector3(x * (half.x + 0.065), tyre_radius - half.y - CLEARANCE, z * half.z * 0.65)
+			var axle := Vector3(x * track, tyre_radius - half.y - CLEARANCE, z * half.z * 0.65)
 			axles.append(axle)
 			_tyres.append(_shape(wheel, axle, PI * 0.5))
 
-	nose_length = half.z + EXTENSION
-	var blade := ConvexPolygonShape3D.new()
+	_hinge = Vector3(0.0, -half.y - 0.04, -half.z)
 	var heel := half.y * (1.55 if spec.weapon == &"wedge" else 0.65)
+	var blade_width := spec.hull_size.x
+	if spec.has_layout():
+		nose_length = half.z
+		var ramp: Dictionary = {}
+		for part in spec.parts:
+			var bounds: AABB = part.transform * AABB(-part.size * 0.5, part.size)
+			nose_length = maxf(nose_length, -bounds.position.z)
+			if part.weapon in ["wedge", "flipper"]:
+				ramp = part
+		if ramp.is_empty():
+			return
+		_hinge = ramp.transform.origin + Vector3(0, -ramp.size.y, ramp.size.z) * 0.5
+		_blade_length = ramp.size.z
+		blade_width = ramp.size.x
+		heel = ramp.size.y
+	else:
+		nose_length = half.z + EXTENSION
+	var blade := ConvexPolygonShape3D.new()
 	for x in [-1, 1]:
-		var width: float = half.x * x
+		var width: float = blade_width * 0.5 * x
 		tool_profile.append(Vector3(width, 0.0, 0.0))
 		tool_profile.append(Vector3(width, heel, 0.0))
-		tool_profile.append(Vector3(width, 0.0, -EXTENSION))
+		tool_profile.append(Vector3(width, 0.0, -_blade_length))
 	blade.points = tool_profile
 	blade.margin = 0.01
 	_shape(blade, hinge())
 	var sweep := BoxShape3D.new()
-	sweep.size = Vector3(spec.hull_size.x, 0.65, EXTENSION + 0.22)
+	sweep.size = Vector3(blade_width, 0.65, _blade_length + 0.22)
 	_strike.shape = sweep
 	_strike.collision_mask = BOT_LAYER
 	_strike.exclude = [get_rid()]
 
 
 func hinge() -> Vector3:
-	return Vector3(0.0, -spec.hull_size.y * 0.5 - 0.04, -spec.hull_size.z * 0.5)
+	return _hinge
 
 
 func _shape(shape: Shape3D, offset: Vector3, roll := 0.0) -> int:
@@ -140,13 +162,13 @@ func advance_tool(delta: float) -> void:
 
 	# Sweep during extension only; at most one impulse per charge. Strike
 	# off-centre so a flank catch rolls the target instead of pitching it.
-	_strike.transform = global_transform.translated_local(hinge() + Vector3(0, 0.305, -EXTENSION * 0.5))
+	_strike.transform = global_transform.translated_local(hinge() + Vector3(0, 0.305, -_blade_length * 0.5))
 	for hit in get_world_3d().direct_space_state.intersect_shape(_strike):
 		var rival := hit.collider as Fighter
 		if not rival:
 			continue
 		var forward := -global_basis.z
-		var lever := to_global(hinge() + Vector3.FORWARD * EXTENSION) - rival.global_position
+		var lever := to_global(hinge() + Vector3.FORWARD * _blade_length) - rival.global_position
 		lever = lever.slide(Vector3.UP).limit_length(0.37)
 		rival.apply_impulse((Vector3.UP * 5.2 + forward * 2.1) * mass, lever)
 		apply_impulse(-forward * mass * 0.8, global_basis * hinge())

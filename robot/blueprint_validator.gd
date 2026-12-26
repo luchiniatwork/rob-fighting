@@ -1,0 +1,223 @@
+class_name BlueprintValidator
+extends RefCounted
+## One inspection pass serves editor previews, the library and match assembly.
+## fit_errors block placements; an incomplete deck can still be edited.
+
+var _entries := {}
+var _cells := {}
+var _sockets := {}
+var _resolved := {}
+var _fit_errors := PackedStringArray()
+var _required := PackedStringArray()
+var _weight := 0
+var _draw := 0
+var _supply := 0
+var _wh := 0
+var _cost := 0
+var _cap := 0.0
+
+
+static func check(draft: RobotBlueprint, enforce_cap: bool = true) -> Dictionary:
+	return BlueprintValidator.new()._inspect(draft, enforce_cap)
+
+
+func _inspect(draft: RobotBlueprint, enforce_cap: bool) -> Dictionary:
+	_cap = PartCatalog.CAPS_KG.get(draft.division, 0.0)
+	if _cap == 0:
+		_fit_errors.append("Choose a recognized division.")
+	for entry in draft.parts:
+		if entry.id == "" or _entries.has(entry.id):
+			_fit_errors.append("Duplicate or empty part ID: %s." % entry.id)
+			continue
+		if not PartCatalog.PARTS.has(entry.definition):
+			_fit_errors.append("Unknown part: %s." % entry.definition)
+			continue
+		_entries[entry.id] = entry
+		var def: Dictionary = PartCatalog.PARTS[entry.definition]
+		_weight += def.weight
+		_draw += def.get("watts", 0)
+		_supply += def.get("supply", 0)
+		_wh += def.get("wh", 0)
+		_cost += def.cost
+		if entry.group not in [1, 2] or entry.turns not in [0, 1, 2, 3]:
+			_fit_errors.append("%s: invalid trigger or rotation." % def.label)
+	for entry in _entries.values():
+		var def: Dictionary = PartCatalog.PARTS[entry.definition]
+		if entry.parent == "":
+			_check_root(entry, def)
+		else:
+			_check_socket(entry, def)
+	for id in _entries:
+		_resolve(id, [])
+	_check_connected()
+	_check_clearance()
+	_check_systems()
+	if enforce_cap and _weight > 1000:
+		_fit_errors.append("Overweight by %s. Remove mass or use lighter parts." % PartCatalog.weight_text((_weight - 1000) * _cap / 1000.0))
+	if _supply == 0:
+		_required.append("Fit a power pack.")
+	elif _draw > _supply:
+		_fit_errors.append("Power shortfall: %d W. Fit another pack." % (_draw - _supply))
+	var errors := _fit_errors.duplicate()
+	errors.append_array(_required)
+	return {"errors": errors, "fit_errors": _fit_errors, "records": _resolved.values(),
+		"cap_kg": _cap, "mass_kg": _cap * _weight / 1000.0, "cost": _cost,
+		"draw_w": _draw, "supply_w": _supply, "capacity_wh": _wh,
+		"endurance_s": 3600.0 * _wh / _draw if _draw > 0 else 0.0}
+
+
+func _check_root(entry: Dictionary, def: Dictionary) -> void:
+	if def.has("plug") or entry.socket != "":
+		_fit_errors.append("%s needs a compatible socket, not a grid cell." % def.label)
+		return
+	var size := PartCatalog.footprint(entry.definition, entry.turns)
+	var end := Vector2i(entry.x, entry.y) + size
+	if entry.x < 0 or entry.y < 0 or end.x > PartCatalog.GRID.x or end.y > PartCatalog.GRID.y:
+		_fit_errors.append("%s extends beyond the deck." % def.label)
+		return
+	for x in range(entry.x, end.x):
+		for y in range(entry.y, end.y):
+			var cell := Vector2i(x, y)
+			if _cells.has(cell):
+				var address := "%s%d" % [String.chr(65 + x), y + 1]
+				_fit_errors.append("%s overlaps %s at %s." % [def.label, _label(_cells[cell]), address])
+				return
+			_cells[cell] = entry.id
+	if def.get("front", false) and (entry.turns != 0 or entry.y != 0):
+		_fit_errors.append("%s needs front clearance. Face forward on row 1." % def.label)
+	if def.function == "drive" and (entry.turns % 2 != 0 or (entry.x != 0 and end.x != PartCatalog.GRID.x)):
+		_fit_errors.append("%s must run along the left or right edge." % def.label)
+
+
+func _check_socket(entry: Dictionary, def: Dictionary) -> void:
+	if not _entries.has(entry.parent):
+		_fit_errors.append("%s is disconnected: missing parent." % def.label)
+		return
+	if entry.turns != 0 or entry.x != 0 or entry.y != 0:
+		_fit_errors.append("%s must follow its socket. Rotate the base instead." % def.label)
+	var socket := _socket(entry)
+	if socket.is_empty() or def.get("plug", "") not in socket.accepts:
+		_fit_errors.append("%s is incompatible with %s / %s." % [def.label, _label(entry.parent), entry.socket])
+	var key := [entry.parent, entry.socket]
+	if _sockets.has(key):
+		_fit_errors.append("%s / %s is occupied." % [_label(entry.parent), entry.socket])
+	_sockets[key] = entry.id
+
+
+func _socket(entry: Dictionary) -> Dictionary:
+	var parent: Dictionary = PartCatalog.PARTS[_entries[entry.parent].definition]
+	return parent.get("sockets", {}).get(entry.socket, {})
+
+
+func _label(id: String) -> String:
+	return PartCatalog.PARTS[_entries[id].definition].label
+
+
+# Resolve parents first, irrespective of file order. Every result is hull-local.
+func _resolve(id: String, path: Array) -> Dictionary:
+	if _resolved.has(id):
+		return _resolved[id]
+	if id in path:
+		_fit_errors.append("Attachment cycle at %s." % _label(id))
+		return {}
+	var entry: Dictionary = _entries[id]
+	var def: Dictionary = PartCatalog.PARTS[entry.definition]
+	var pose := Transform3D.IDENTITY
+	var size := Vector3.ZERO
+	if entry.parent == "":
+		if not def.has("cells"):
+			return {}
+		pose.basis = Basis(Vector3.UP, -entry.turns * PI / 2.0)
+		pose.origin = PartCatalog.center(Vector2i(entry.x, entry.y), PartCatalog.footprint(entry.definition, entry.turns))
+		size = Vector3(def.cells.x * PartCatalog.CELL, def.height, def.cells.y * PartCatalog.CELL)
+		pose.origin.y = 0.0 if def.function == "drive" else PartCatalog.DECK_Y + size.y / 2.0
+		if entry.definition in ["flipper", "wedge"]:
+			# Leave a low lip beyond the deck to get underneath the opponent.
+			size.z += 0.50
+			pose.origin += pose.basis * Vector3(0.0, -0.105, -0.25)
+	else:
+		if not _entries.has(entry.parent):
+			return {}
+		path.append(id)
+		var parent := _resolve(entry.parent, path)
+		var socket := _socket(entry)
+		if parent.is_empty() or socket.is_empty() or not def.has("size"):
+			return {}
+		pose = parent.transform.translated_local(socket.offset)
+		size = def.size
+	var record := {"id": id, "definition": entry.definition, "transform": pose, "size": size,
+		"function": def.function, "armor": float(def.armor), "weapon": def.get("weapon", ""),
+		"parent": entry.parent, "socket": entry.socket, "group": entry.group,
+		"mass": def.weight * 0.025, "mass_kg": def.weight * _cap / 1000.0,
+		"power_w": def.get("watts", 0), "cost": def.cost}
+	_resolved[id] = record
+	return record
+
+
+func _check_connected() -> void:
+	if _cells.is_empty():
+		return
+	var pending := [_cells.keys().front()]
+	var reached := {}
+	while not pending.is_empty():
+		var cell: Vector2i = pending.pop_back()
+		if reached.has(cell):
+			continue
+		reached[cell] = true
+		for step in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			if _cells.has(cell + step):
+				pending.append(cell + step)
+	for cell in _cells:
+		if not reached.has(cell):
+			_fit_errors.append("%s is disconnected. Join parts edge to edge." % _label(_cells[cell]))
+			return
+
+
+func _check_systems() -> void:
+	var cores := 0
+	var left := false
+	var right := false
+	var armed := false
+	for record in _resolved.values():
+		match record.function:
+			"control": cores += 1
+			"drive":
+				if record.transform.origin.x < 0:
+					left = true
+				else:
+					right = true
+			"weapon": armed = true
+	if cores == 0:
+		_required.append("Fit a control core.")
+	elif cores > 1:
+		_fit_errors.append("Only one control core is allowed.")
+	if not left or not right:
+		_required.append("Fit drive on both outer edges.")
+	if not armed:
+		_required.append("Fit a weapon or wedge.")
+
+
+func _bounds(record: Dictionary) -> AABB:
+	return record.transform * AABB(-record.size / 2.0, record.size)
+
+
+func _check_clearance() -> void:
+	for record in _resolved.values():
+		if record.parent == "":
+			continue
+		var sweep := _bounds(record).grow(-0.001)
+		if record.function == "weapon":
+			var direction: Vector3 = -record.transform.basis.z
+			var edge := absf(direction.dot(PartCatalog.HULL)) / 2.0
+			if direction.dot(record.transform.origin) + record.size.z / 2.0 < edge - 0.001:
+				_fit_errors.append("%s cannot reach past the deck. Move the base toward an edge." % _label(record.id))
+		# Reserve the drop of the arm and blade, not just their parked pose.
+		if record.definition in ["fork", "saw"]:
+			sweep.position.y -= 0.22
+			sweep.size.y += 0.22
+		for other in _resolved.values():
+			if other.id in [record.id, record.parent] or other.parent == record.id:
+				continue
+			if sweep.intersects(_bounds(other)):
+				_fit_errors.append("No clearance: %s would strike %s." % [_label(record.id), _label(other.id)])
+				break

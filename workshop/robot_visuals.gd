@@ -1,0 +1,185 @@
+class_name RobotVisuals
+extends Node3D
+## Pure presentation: attach at the fighter's hull origin. Move/hide a parent
+## node to move/hide its children. Gameplay owns animation and condition.
+
+const STEEL := Color("8799a9")
+const LIGHT := Color("d7e4e5")
+const GUNMETAL := Color("384755")
+const DARK := Color("17212d")
+const RUBBER := Color("0a101a")
+const LAMP := Color("58fada")
+const DEFAULT_PAINT := Color("ff702a")
+var by_id: Dictionary[String, Node3D] = {}
+var _paint: Color
+var _materials := {}
+
+
+static func build(spec: RobotSpec, paint: Color = DEFAULT_PAINT) -> RobotVisuals:
+	var model := RobotVisuals.new()
+	model.name = "Build"
+	model._paint = paint
+	var shell := spec.hull_size
+	model._box(model, Vector3(0, -0.225, 0), Vector3(shell.x, 0.07, shell.z), GUNMETAL)
+	var poses := {}
+	for part in spec.parts:
+		var node := Node3D.new()
+		node.name = part.id
+		model.by_id[part.id] = node
+		poses[part.id] = part.transform
+	for part in spec.parts:
+		var node: Node3D = model.by_id[part.id]
+		if part.parent == "":
+			model.add_child(node)
+			node.transform = part.transform
+		else:
+			model.by_id[part.parent].add_child(node)
+			node.transform = poses[part.parent].affine_inverse() * part.transform
+		model._detail(node, part)
+	return model
+
+
+func _detail(node: Node3D, part: Dictionary) -> void:
+	var size: Vector3 = part.size - Vector3(0.015, 0, 0.015)
+	var top := size.y / 2.0
+	match part.definition:
+		"wedge", "flipper":
+			_ramp(node, size, part.definition == "flipper")
+		"drive", "torque", "sprint":
+			_wheel(node, size)
+		"fork":
+			_box(node, Vector3(0, 0, -0.03), Vector3(size.x, 0.09, 0.12), GUNMETAL)
+			for x in [-0.27, 0.27, 0.0]:
+				_box(node, Vector3(x, 0, 0), Vector3(0.13, 0.12, size.z), _paint)
+				_cylinder(node, Vector3(x, 0.06, -0.03), 0.048, 0.025, LIGHT)
+		"saw", "horizontal":
+			var radius := minf(size.x, size.z) / 2.0
+			if part.definition == "horizontal":
+				_box(node, Vector3(0, -0.09, 0), Vector3(size.x, 0.2, size.z), DARK)
+				_box(node, Vector3(0, 0.02, 0), Vector3(size.x, 0.10, 0.14), _paint)
+			_cylinder(node, Vector3.ZERO, radius * 0.84, 0.06, STEEL)
+			for i in 14:
+				var angle := i * TAU / 14.0
+				var pos := Vector3.FORWARD.rotated(Vector3.UP, angle) * radius * 0.86
+				_box(node, pos, Vector3(0.045, 0.055, 0.068), LIGHT).rotation.y = angle - 0.4
+			_cylinder(node, Vector3(0, 0.045, 0), radius * 0.46, 0.05, _paint)
+			_cylinder(node, Vector3(0, 0.07, 0), radius * 0.20, 0.018, DARK)
+		"vertical":
+			_cylinder(node, Vector3.ZERO, top * 0.81, size.x, GUNMETAL).rotation.z = PI / 2.0
+			for i in 8:
+				var angle := i * TAU / 8
+				var pos := Vector3.UP.rotated(Vector3.RIGHT, angle) * top * 0.86
+				_box(node, pos, Vector3(size.x, 0.064, 0.085), _paint).rotation.x = angle
+		"flame":
+			_cylinder(node, Vector3.ZERO, 0.074, size.z, DARK).rotation.x = PI / 2.0
+			for z in [-0.17, -0.11, -0.05, 0.11]:
+				_cylinder(node, Vector3(0, 0, z), 0.086, 0.033, _paint).rotation.x = PI / 2.0
+		"port", "mount":
+			_box(node, Vector3(0, -0.055, 0), size - Vector3(0, 0.11, 0), GUNMETAL)
+			_cylinder(node, Vector3(0, top - 0.06, 0), 0.119, 0.12, _paint)
+			_cylinder(node, Vector3(0, top, 0), 0.072, 0.01, DARK)
+			_cylinder(node, Vector3(0, top, 0), 0.032, 0.018, LAMP)
+		"pack", "cell":
+			_box(node, Vector3.ZERO, size, GUNMETAL)
+			_box(node, Vector3(0, top, 0), Vector3(size.x - 0.06, 0.02, size.z - 0.04), DARK)
+			for i in 5:
+				_box(node, Vector3((i - 2) * 0.077, top + 0.01, 0), Vector3(0.046, 0.015, size.z * 0.46), LAMP)
+			for z in [-1, 1]:
+				_box(node, Vector3(0, top + 0.01, z * size.z * 0.38), Vector3(size.x * 0.81, 0.024, 0.02), STEEL)
+		"core":
+			_box(node, Vector3.ZERO, size, GUNMETAL)
+			_box(node, Vector3(0, top, 0), size * Vector3(0.90, 0.07, 0.93), _paint)
+			for x in [-1, 1]:
+				for z in [-0.09, 0.045]:
+					_box(node, Vector3(0.07 * x, top + 0.015, z), Vector3(0.19, 0.018, 0.064), LIGHT).rotation.y = -x * 0.55
+			for x in range(-3, 4):
+				_box(node, Vector3(x * 0.05, top + 0.014, 0.174), Vector3(0.03, 0.01, 0.055), DARK)
+		"fin":
+			_box(node, Vector3.ZERO, size * Vector3(0.24, 1, 0.94), _paint)
+			_box(node, Vector3(0, top - 0.04, 0), Vector3(0.08, 0.04, size.z), LIGHT)
+		_:
+			var armor: bool = part.function == "armor"
+			var color := STEEL if armor else GUNMETAL
+			if part.definition == "composite":
+				color = DARK
+			_box(node, Vector3.ZERO, size, color)
+			_box(node, Vector3(0, top, 0), Vector3(size.x - 0.04, 0.014, size.z - 0.04), DARK)
+			if size.z > 0.6:
+				for i in 5:
+					_box(node, Vector3(0, top + 0.012, (i - 2) * 0.114), Vector3(0.18, 0.02, 0.072), _paint if i < 2 else color.lightened(0.20)).rotation.y = 0.3
+			else:
+				_box(node, Vector3(0, top + 0.009, 0), Vector3(size.x - 0.08, 0.02, 0.07), _paint if armor else STEEL)
+			for side in [-1, 1]:
+				_cylinder(node, Vector3(side * (size.x / 2.0 - 0.046), top + 0.01, side * (size.z / 2.0 - 0.045)), 0.019, 0.016, LIGHT)
+
+
+func _wheel(node: Node3D, size: Vector3) -> void:
+	_box(node, Vector3.ZERO, size * Vector3(0.7, 0.48, 1), GUNMETAL)
+	var hub := Node3D.new()
+	hub.name = "Hub"
+	node.add_child(hub)
+	_cylinder(hub, Vector3.ZERO, 0.226, size.x * 0.95, RUBBER).rotation.z = PI / 2.0
+	for i in 16:
+		var angle := i * TAU / 16
+		var pos := Vector3.UP.rotated(Vector3.RIGHT, angle) * 0.231
+		_box(hub, pos, Vector3(size.x, 0.038, 0.058), DARK).rotation.x = angle
+	for side in [-1, 1]:
+		var x: float = side * size.x / 2.0
+		_cylinder(hub, Vector3(x, 0, 0), 0.15, 0.016, STEEL).rotation.z = PI / 2.0
+		_cylinder(hub, Vector3(x, 0, 0), 0.11, 0.024, _paint).rotation.z = PI / 2.0
+		_cylinder(hub, Vector3(x, 0, 0), 0.05, 0.032, DARK).rotation.z = PI / 2.0
+		_box(node, Vector3(0, 0.06, side * 0.34), Vector3(size.x, 0.14, 0.10), STEEL)
+
+
+func _ramp(node: Node3D, size: Vector3, active: bool) -> void:
+	var angle := atan2(size.y - 0.055, size.z)
+	var length := Vector2(size.y - 0.055, size.z).length()
+	var blade := Node3D.new()
+	blade.name = "Blade"
+	node.add_child(blade)
+	blade.rotation.x = -angle
+	_box(blade, Vector3.ZERO, Vector3(size.x, 0.05, length), _paint if active else STEEL)
+	_box(blade, Vector3(0, 0.025, -length * 0.43), Vector3(size.x, 0.02, length * 0.14), LIGHT)
+	for side in [-1, 1]:
+		_box(blade, Vector3(side * 0.408, 0.026, 0.03), Vector3(0.13, 0.02, length * 0.71), DARK)
+		for z in [-0.10, 0.0, 0.10]:
+			_box(blade, Vector3(side * 0.408, 0.039, z + 0.02), Vector3(0.119, 0.012, 0.047), LIGHT).rotation.y = side * 0.45
+		_cylinder(node, Vector3(side * 0.30, 0.07, 0.19), 0.072, 0.22, GUNMETAL).rotation.z = PI / 2.0
+	if active:
+		_box(blade, Vector3(0, 0.032, 0.03), Vector3(0.55, 0.02, 0.32), GUNMETAL)
+		for i in range(-2, 3):
+			_box(blade, Vector3(i * 0.10, 0.045, 0.03), Vector3(0.043, 0.016, 0.25), STEEL)
+
+
+func _box(parent: Node3D, pos: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	return _mesh(parent, pos, mesh, color)
+
+
+func _cylinder(parent: Node3D, pos: Vector3, radius: float, height: float, color: Color) -> MeshInstance3D:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = height
+	mesh.radial_segments = 20
+	return _mesh(parent, pos, mesh, color)
+
+
+func _mesh(parent: Node3D, pos: Vector3, mesh: Mesh, color: Color) -> MeshInstance3D:
+	if not _materials.has(color):
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = color
+		mat.metallic = 0.4 if color in [STEEL, GUNMETAL] else 0.09
+		mat.roughness = 0.64
+		mat.metallic_specular = 0.22
+		if color == LAMP:
+			mat.emission_enabled = true
+			mat.emission = LAMP
+		_materials[color] = mat
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.material_override = _materials[color]
+	instance.position = pos
+	parent.add_child(instance)
+	return instance

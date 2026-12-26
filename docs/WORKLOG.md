@@ -26,3 +26,18 @@ machine paths outside the repository. See the [roadmap](../ROADMAP.md) for accep
   Rematches now preserve devices and held inputs but discard old taps. Keyboard and pad taps are separate.
   Released the simulated stick between scenarios in the original test. Both suites now pass: 35 combat
   checks and 22 in `tests/combat_qa.gd`. Physical pad testing remains outstanding.
+
+## Phase 2 — Robot workshop and practice
+
+- Added a 6×7 editor, 22 part definitions, three starter designs, 5 versioned save slots, six class caps,
+  named sockets, trigger groups, and validation. Weight classes use normalized geometry and part mass
+  fractions. The first career releases must differentiate divisions beyond the cap.
+- Connected **Test arena** to the real match. The editor retains its draft and undo stack. The fighter
+  uses the placed visuals, mass, center of mass, drive ratings, and ramp location. Extended the ramp lip
+  to reach under rivals. Removed the invisible default ramp from non-ramp builds. Aligned the drive hubs
+  with the floor and animated them. Tire contacts remain simplified support points.
+- All five suites passed via `tests/run.sh`. The practice test saved and reloaded two designs, drove
+  each for 52 physics ticks, and verified a physical launch and an unchanged draft and slot on return.
+  Measured reverse speed was about 7.5 m/s (armored flipper) vs 9.7 m/s (sprint wedge).
+- Inspected rendered workshop, practice, and launch frames at 1280×720. The editor also passed
+  an independent 1024×768 run. The advanced weapons have placement and visuals; Phase 3 adds their effects.

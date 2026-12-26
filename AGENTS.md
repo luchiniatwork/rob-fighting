@@ -34,7 +34,8 @@ Read [README.md](README.md), [ROADMAP.md](ROADMAP.md), and the relevant sections
 
 ## Verification
 
-1. Run focused tests for the changed rules. Include negative cases for validation and persistence.
+1. Run focused tests for the changed rules. Add negative cases for validation and persistence.
+   Use `tests/run.sh` on Linux for isolated saves. Add each new regression suite to the runner.
 2. Import the project with `godot --headless --editor --path . --quit` before running tests on a clean checkout.
 3. Run the game. Exercise affected controls and transitions in a real scene. Check the engine log for script errors.
 4. Check rendered behavior for camera, UI, or effects changes. Distinguish simulated inputs from physical device tests.

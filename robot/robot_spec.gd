@@ -15,3 +15,7 @@ var weapon: StringName = &"flipper"
 ## Runtime parts carry instance IDs, local transforms, definition IDs and mount information.
 ## A fresh list belongs to each fighter. Never write match damage into a blueprint.
 var parts: Array[Dictionary] = []
+
+
+func has_layout() -> bool:
+	return not parts.is_empty() and parts[0].has("transform")

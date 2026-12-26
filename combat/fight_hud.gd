@@ -110,7 +110,10 @@ func begin(specs: Array[RobotSpec], local: bool) -> void:
 	_tools.clear()
 	for slot in 2:
 		var key := "ENTER" if slot else "SPACE"
-		_tools.append(key + "  Flip" if specs[slot].weapon == &"flipper" else "Wedge passive")
+		match specs[slot].weapon:
+			&"flipper": _tools.append(key + "  Flip")
+			&"wedge": _tools.append("Wedge passive")
+			_: _tools.append("Drive test")
 		var name_tag := "P1" if not slot else ("P2" if local else "CPU")
 		_title[slot].text = "%s   /   %s" % [name_tag, specs[slot].display_name.to_upper()]
 
@@ -140,6 +143,8 @@ func refresh(seconds: float, fighters: Array[Fighter], counts: Array[float]) -> 
 		var text := "WEDGE   /   Passive"
 		if body.spec.weapon == &"flipper":
 			text = "FLIPPER   /   Ready" if body.reloading <= 0 else "FLIPPER   /   %.1f s" % body.reloading
+		elif body.spec.weapon != &"wedge":
+			text = body.spec.weapon.to_upper() + "   /   Drive test only"
 		var counting := counts[slot] >= 0.35
 		if counting:
 			text = "COUNT OUT   /   %d s" % ceili(CombatMatch.COUNT - counts[slot])

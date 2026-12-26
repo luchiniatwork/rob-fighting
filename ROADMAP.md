@@ -15,11 +15,11 @@ Check collision response, camera framing, count-out recovery, and input isolatio
 
 ## 2 — Robot workshop
 
-- [ ] Define reusable parts, grid footprints, controls, and attachment sockets.
-- [ ] Place, rotate, remove, inspect, and validate parts in a 3D grid editor.
-- [ ] Show weight, balance, handling, price, power, clearance, and invalid placements.
-- [ ] Save and load versioned blueprints. Keep runtime condition separate.
-- [ ] Build physics robots from blueprints. Provide a risk-free testing area.
+- [x] Define reusable parts, grid footprints, controls, and attachment sockets.
+- [x] Place, rotate, remove, inspect, and validate parts in a 3D grid editor.
+- [x] Show weight, balance, handling, price, power, clearance, and invalid placements.
+- [x] Save and load versioned blueprints. Keep runtime condition separate.
+- [x] Build physics robots from blueprints. Provide a risk-free testing area.
 
 **Exit:** Save and reload two distinct designs. Compare handling and balance in the arena.
 Reject overlapping, overweight, incompatible, and disconnected assemblies without losing the draft.

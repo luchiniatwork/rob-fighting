@@ -5,7 +5,10 @@ const Metal = preload("res://combat/metal.gd")
 const COLORS := [Color("00b3d5"), Color("f87122")]
 
 var _fighter: Fighter
+var layout: RobotVisuals
 var _blade: Node3D
+var _rest_angle := 0.0
+var _pivot := Vector3.ZERO
 var _wheels: Array[Node3D] = []
 var _dark := Metal.paint(Color("1d2734"), 0.4)
 var _rubber := Metal.paint(Color("0c131b"))
@@ -17,6 +20,19 @@ var _paint: Material
 func build(body: Fighter, slot: int) -> void:
 	_fighter = body
 	_paint = Metal.paint(COLORS[slot], 0.18, 0.1)
+	if body.spec.has_layout():
+		layout = RobotVisuals.build(body.spec, COLORS[slot])
+		add_child(layout)
+		for part in body.spec.parts:
+			if part.function == "drive":
+				var hub: Node3D = layout.by_id[part.id].get_node("Hub")
+				hub.position.y = 0.25 - body.spec.hull_size.y * 0.5 - Fighter.CLEARANCE
+				_wheels.append(hub)
+			if part.weapon == "flipper":
+				_blade = layout.by_id[part.id].get_node("Blade")
+				_rest_angle = _blade.rotation.x
+				_pivot = body.hinge() - part.transform.origin
+		return
 	var size := body.spec.hull_size
 	var half := size * 0.5
 	Metal.box(self, size, Vector3.ZERO, _dark)
@@ -94,7 +110,14 @@ func _slope(points: PackedVector3Array) -> ArrayMesh:
 func _process(delta: float) -> void:
 	var spin := _fighter.global_basis.z.dot(_fighter.linear_velocity) * delta / _fighter.tyre_radius
 	for wheel in _wheels:
-		wheel.rotate_object_local(Vector3.UP, -spin)
+		if layout:
+			wheel.rotation.x += spin * _fighter.tyre_radius / 0.25
+		else:
+			wheel.rotate_object_local(Vector3.UP, -spin)
+	if not _blade:
+		return
 	var elapsed := Fighter.RELOAD - _fighter.reloading
 	var stroke := minf(elapsed / Fighter.SWING, (0.55 - elapsed) / 0.4)
-	_blade.rotation.x = maxf(0.0, stroke) * 1.18
+	var angle := maxf(0.0, stroke) * 1.18
+	_blade.rotation.x = _rest_angle + angle
+	_blade.position = _pivot - _pivot.rotated(Vector3.RIGHT, angle)

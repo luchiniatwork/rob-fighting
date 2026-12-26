@@ -1,0 +1,29 @@
+#!/bin/sh
+# Linux: never run persistence tests against the player's saves.
+set -eu
+cd "$(dirname "$0")/.."
+godot=${GODOT:-godot}
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+export XDG_DATA_HOME="$scratch/data"
+export XDG_CONFIG_HOME="$scratch/config"
+export XDG_CACHE_HOME="$scratch/cache"
+
+run() {
+    status=0
+    "$godot" --headless --path . "$@" > "$scratch/log" 2>&1 || status=$?
+    # Godot can report a script error while still exiting with status zero.
+    if [ "$status" -ne 0 ] || grep -Eq 'SCRIPT ERROR:|ERROR:|^FAIL ' "$scratch/log"; then
+        tail -n 150 "$scratch/log"
+        exit 1
+    fi
+    tail -n 1 "$scratch/log"
+}
+
+run --editor --quit
+run --quit-after 10
+for suite in combat combat_qa workshop_rules workshop_flow practice; do
+    printf '%s: ' "$suite"
+    export XDG_DATA_HOME="$scratch/data/$suite"
+    run --fixed-fps 60 --script "res://tests/$suite.gd"
+done
