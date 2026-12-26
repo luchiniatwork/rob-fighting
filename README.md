@@ -4,10 +4,33 @@ A PC robot combat game built with Godot 4.8 and typed GDScript. Run the team, bu
 then drive it into a 3D arena. The design goal: you should recognize a bad engineering decision
 the moment a rival knocks the wheel off.
 
-**Status:** Planning baseline. The first playable milestone is the combat prototype.
+**Status:** Playable combat prototype. Launch a flipper against an AI wedge, or switch to local versus.
 Follow the [roadmap](ROADMAP.md) and [test log](docs/WORKLOG.md) for verified progress.
 
-## Two ways to compete
+## Play the prototype
+
+Open `project.godot` in Godot 4.8 and press **F5**. With the command-line executable on your path:
+
+```sh
+godot --headless --editor --path . --quit
+godot --path .
+```
+
+| Action | P1 | P2 (local) | Gamepad |
+| --- | --- | --- | --- |
+| Drive and steer | WASD | Arrows | Left stick or D-pad |
+| Use tool | Space | Enter | A |
+| Brake | F | M | B |
+
+Use **Tab** (Back) for local versus, **R** (Start) to restart, **V** for a steady camera, and **Esc** (Y) to exit.
+One gamepad in local play belongs to P2. Two gamepads control separate robots.
+
+Drive close before firing the flipper. Use it again if you land upside down. A wedge works passively.
+An overturned robot has 10 seconds to recover. Three judges decide if time runs out.
+
+Run the combat regression suite with `godot --headless --path . --fixed-fps 60 --script res://tests/combat.gd`.
+
+## Planned modes
 
 - **Career:** Win sponsors, budget for parts, scout rivals, and fight from antweight to heavyweight.
   Repairs, contracts, and promotion turn the last bout into the next design problem.

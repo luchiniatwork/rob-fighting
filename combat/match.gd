@@ -1,0 +1,194 @@
+class_name CombatMatch
+extends Node3D
+## Host: configure before add_child. Slot 0 is left/P1; 1 is right/P2 or CPU.
+## Reports are per-round values, independent of the host and of career state.
+signal finished(report: Dictionary)
+signal exit_requested
+
+const DURATION := 180.0
+const COUNT := 10.0
+
+var fighters: Array[Fighter] = []
+var controls := CombatInput.new()
+var local_versus := false
+var time_left := DURATION
+var immobilized: Array[float] = [0.0, 0.0]
+var report: Dictionary = {}
+var _specs: Array[RobotSpec] = []
+var _ai: ArenaDriver
+var _score: BoutScore
+
+@onready var camera: FightCamera = $Camera
+@onready var _hud: FightHud = $HUD
+
+
+func configure(left: RobotSpec, right: RobotSpec, local_versus: bool = false) -> void:
+	_specs.assign([left, right])
+	self.local_versus = local_versus
+
+
+func _ready() -> void:
+	if _specs.is_empty():
+		var left := RobotSpec.new()
+		left.display_name = "Kickback"
+		var right := RobotSpec.new()
+		right.display_name = "Anvil"
+		right.hull_size = Vector3(1.83, 0.52, 1.76)
+		right.weapon = &"wedge"
+		configure(left, right)
+	Input.joy_connection_changed.connect(_pad_changed)
+	restart()
+
+
+func restart() -> void:
+	for body in fighters:
+		body.free()
+	fighters.clear()
+	for slot in 2:
+		var body := Fighter.new()
+		body.assemble(_specs[slot])
+		body.name = "Fighter%d" % (slot + 1)
+		body.position = _spawn(slot)
+		body.rotation.y = -PI * 0.5 + slot * PI
+		add_child(body)
+		var skin := FighterSkin.new()
+		body.add_child(skin)
+		skin.build(body, slot)
+		fighters.append(body)
+		immobilized[slot] = 0.0
+	time_left = DURATION
+	report = {}
+	_ai = ArenaDriver.new()
+	_score = BoutScore.new()
+	controls.assign(Input.get_connected_joypads(), local_versus)
+	camera.frame(fighters, 0.0, true)
+	_hud.begin(_specs, local_versus)
+	_update_legend()
+	_refresh()
+
+
+func _spawn(slot: int) -> Vector3:
+	return Vector3(-4.0 if slot == 0 else 4.0, _specs[slot].hull_size.y * 0.5 + 0.12, 0)
+
+
+func _pad_changed(device: int, connected: bool) -> void:
+	if connected:
+		controls.connect_pad(device, local_versus)
+	else:
+		controls.disconnect_pad(device)
+	_update_legend()
+
+
+func _update_legend() -> void:
+	_hud.legend(controls.pads, camera.reduced_motion)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		controls.clear()
+
+
+func _input(event: InputEvent) -> void:
+	if not is_node_ready():
+		return
+	controls.handle(event)
+	if not event.is_pressed() or event.is_echo():
+		return
+	var key := KEY_NONE
+	var button := JOY_BUTTON_INVALID
+	if event is InputEventKey:
+		key = event.physical_keycode if event.physical_keycode else event.keycode
+	elif event is InputEventJoypadButton and event.device in controls.pads:
+		button = event.button_index
+	if key == KEY_R or button == JOY_BUTTON_START:
+		restart()
+	elif key == KEY_TAB or button == JOY_BUTTON_BACK:
+		local_versus = not local_versus
+		restart()
+	elif key == KEY_V:
+		camera.reduced_motion = not camera.reduced_motion
+		_update_legend()
+	elif key == KEY_ESCAPE or button == JOY_BUTTON_Y:
+		get_viewport().set_input_as_handled()
+		if exit_requested.get_connections().is_empty() and get_tree().current_scene == self:
+			get_tree().quit()
+		else:
+			exit_requested.emit()
+		return
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+func _physics_process(delta: float) -> void:
+	if not report.is_empty():
+		return
+	for slot in 2:
+		var body := fighters[slot]
+		if _escaped(body.position):
+			_recover(slot)
+		if slot == 1 and not local_versus:
+			body.command = _ai.command(body, fighters[0], delta)
+		else:
+			body.command = controls.command(slot)
+		body.advance_tool(delta)
+		immobilized[slot] = 0.0 if body.mobile else immobilized[slot] + delta
+
+	_score.track(fighters, delta)
+	time_left = maxf(0.0, time_left - delta)
+	if time_left < 0.00001:
+		time_left = 0.0
+	_refresh()
+	# Both counts use the same physics sample. A KO on the horn takes priority.
+	var left_out := immobilized[0] + 0.00001 >= COUNT
+	var right_out := immobilized[1] + 0.00001 >= COUNT
+	if left_out and right_out:
+		_finish(-1, "double_ko")
+	elif left_out or right_out:
+		_finish(1 if left_out else 0, "ko")
+	elif time_left <= 0.0:
+		var votes := _score.decision()
+		var right_votes: int = votes[0].vote + votes[1].vote + votes[2].vote
+		_finish(1 if right_votes >= 2 else 0, "decision", votes)
+
+
+func _process(delta: float) -> void:
+	camera.frame(fighters, delta)
+
+
+func _refresh() -> void:
+	_hud.refresh(time_left, fighters, immobilized)
+
+
+func _escaped(at: Vector3) -> bool:
+	var bounds := FoundryArena.LIMIT
+	return absf(at.x) > bounds.x + 0.2 or absf(at.z) > bounds.y + 0.2 or at.y < -1.0 or at.y > 8.0
+
+
+func _recover(slot: int) -> void:
+	# Numerical escape isn't a KO. Re-seat clear of the opponent without
+	# recharging the weapon or rewinding the clock.
+	var body := fighters[slot]
+	var safe := _spawn(slot)
+	var rival := fighters[1 - slot].position
+	if safe.distance_to(rival) < 4.0:
+		safe.z = -4.0 if rival.z > 0 else 4.0
+	body.position = safe
+	body.rotation = Vector3.UP * (-PI * 0.5 + slot * PI)
+	body.linear_velocity = Vector3.ZERO
+	body.angular_velocity = Vector3.ZERO
+	immobilized[slot] = 0.0
+
+
+func _finish(winner: int, method: String, ballots: Array[Dictionary] = []) -> void:
+	for body in fighters:
+		body.freeze = true
+	report = {
+		"winner": winner,
+		"method": method,
+		"elapsed": DURATION - time_left,
+		"ballots": ballots,
+		"local_versus": local_versus,
+	}
+	_hud.show_result(report)
+	finished.emit(report.duplicate(true))

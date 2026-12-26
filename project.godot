@@ -4,6 +4,7 @@ config_version=5
 [application]
 
 config/name="Rob Fighting"
+run/main_scene="res://combat/match.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 
 [display]
