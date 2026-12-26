@@ -167,6 +167,12 @@ func _workshop() -> void:
 		control.hide()
 	ui.division.disabled = true
 	ui.back.text = "‹  Save plan"
+	# Hidden library controls change the closest neighbors. Keep all three
+	# career actions on a predictable horizontal path from the LB shortcut.
+	ui.back.focus_neighbor_right = ui.back.get_path_to(ui.preset)
+	ui.preset.focus_neighbor_left = ui.preset.get_path_to(ui.back)
+	ui.preset.focus_neighbor_right = ui.preset.get_path_to(ui.test)
+	ui.test.focus_neighbor_left = ui.test.get_path_to(ui.preset)
 	var help := Label.new()
 	help.text = "New build: class kits   ·   B Parts   X Remove   Y Save"
 	help.add_theme_color_override("font_color", WorkshopView.MINT)
@@ -184,12 +190,8 @@ func _bench_pad(button: JoyButton) -> void:
 	if button == JOY_BUTTON_Y:
 		_save_plan()
 	elif deck.has_focus():
+		# WorkshopDeck handles selection and releases focus at grid edges.
 		match button:
-			JOY_BUTTON_DPAD_LEFT: deck.move_cursor(deck.cursor + Vector2i.LEFT)
-			JOY_BUTTON_DPAD_RIGHT: deck.move_cursor(deck.cursor + Vector2i.RIGHT)
-			JOY_BUTTON_DPAD_UP: deck.move_cursor(deck.cursor + Vector2i.UP)
-			JOY_BUTTON_DPAD_DOWN: deck.move_cursor(deck.cursor + Vector2i.DOWN)
-			JOY_BUTTON_A: deck.picked.emit(deck.cursor, "", false)
 			JOY_BUTTON_X: deck.picked.emit(deck.cursor, "", true)
 			JOY_BUTTON_B: practice.workshop.ui.inspect.grab_focus()
 			_: return
