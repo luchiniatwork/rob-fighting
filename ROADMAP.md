@@ -1,7 +1,11 @@
 # Rob Fighting implementation roadmap
 
 Design intent: [game design](docs/DESIGN.md). Check results, fixes, and limitations: [work log](docs/WORKLOG.md).
-A checkbox means the integrated game passed its check, not that someone started writing the code.
+A checked box means the integrated game passed its check, not that someone started writing the code.
+
+**Phases 1–6 are complete.** Next: make collisions match the visible robot. Phases 7–8 are critical,
+9–13 are high priority, and 14 is optional. See the [implementation plan](docs/DESIGN.md#implementation-plan)
+for the order of work, dependencies and design constraints.
 
 ## 1 — Combat prototype
 
@@ -65,9 +69,87 @@ Test adverse outcomes as well as the winning path.
 **Exit:** Complete a career, revisit a lower class, and play both Free Mode variants.
 Verify the main flows in a rendered build. Record performance conditions and any untested hardware.
 
-## Scope checkpoints
+## Original scope checkpoints
 
-The first release candidate target is two divisions, two venues, 30–40 parts, at least four weapon
-archetypes, eight AI rivals, six sponsors, two seasons, and two local players. Phase 6 extends that target.
-The full run includes Phase 6. Keep online multiplayer, staff management, procedural manufacturing,
-continuous material deformation, and cinematics out of this implementation.
+The first release candidate targeted two divisions, two venues, 30–40 parts, at least four weapon
+archetypes, eight AI rivals, six sponsors, two seasons, and two local players. Phase 6 extended that target.
+Phases 1–6 excluded online multiplayer, staff management, procedural manufacturing, continuous material
+deformation and cinematics. The proposed phases below revisit some of those limits.
+
+## 7 — Build-specific physics and destruction
+
+- [ ] Replace the rectangular collision hull with shapes for occupied parts on one compound chassis.
+- [ ] Model each installed wheel's contact, suspension, traction and loss of drive independently.
+- [ ] Detach broken components physically. Model lasting dents and bends that affect armor or clearance.
+- [ ] Drain batteries under actual load. Model weapon resistance, stalls and recovery.
+- [ ] Tune acceleration, inertia and impact response across all six weight divisions.
+
+**Exit:** Pass a narrow obstacle through an empty corner, then hit it after fitting armor there.
+Knock off a wheel, measure the handling change, stall a tool and run a pack down. Repeat across divisions
+and confirm that flips, self-righting, count-outs and judging still work.
+
+## 8 — Rendering, materials and visible damage
+
+- [ ] Build detailed original component models and PBR materials with normal, roughness and wear maps.
+- [ ] Improve lighting and dynamic reflections. Add restrained emissive bloom, color grading and graphics presets.
+- [ ] Add localized smoke, dust, fire and electrical effects, persistent damage marks and exposed wiring.
+- [ ] Add arena structures, spectators and industrial details without blocking the shared camera.
+
+**Exit:** Compare the same intact, overturned and damaged robot in all three venues at low and high settings.
+Identify exposed parts, hazards and team markers at the widest zoom. Record frame times and check reduced motion.
+
+## 9 — Workshop and customization
+
+- [ ] Support more chassis outlines, armor materials and thicknesses, motor choices, gear ratios and wheels.
+- [ ] Add crushers, grapplers, clamps and articulated mechanisms using the existing socket and trigger rules.
+- [ ] Add custom paint, liveries, decals and sponsor branding.
+- [ ] Compare predicted handling, power and endurance with measurements from repeatable test runs.
+
+**Exit:** Save and reload two differently geared builds. Compare acceleration, stall behavior and runtime in practice.
+Verify clearance through a full tool stroke, reject invalid builds and load earlier blueprints without losing parts.
+
+## 10 — Combat, arenas and AI
+
+- [ ] Give rivals distinct driving styles and let them adapt to observed opponent behavior.
+- [ ] Add pits, moving obstacles, configurable hazards and new match formats.
+- [ ] Add advanced training drills, instant replays and slow-motion highlights.
+
+**Exit:** Demonstrate a rival changing tactics against a repeated attack without extra force or hidden information.
+Play a new format against AI and locally. Replay a hazard knockout without changing the verdict or settling it twice.
+
+## 11 — Career simulation and management
+
+- [ ] Simulate rival fixtures and let teams redesign their machines between events.
+- [ ] Add concurrent sponsorships, negotiations, exclusivity checks and opportunities tied to reputation.
+- [ ] Add research, manufacturing, upgrades, staff recruitment and workshop facilities.
+- [ ] Vary tournaments and season events. Support multiple independent career save slots.
+
+**Exit:** Run two careers through different seasons. Reload without rerolling results, losing contract terms or
+mixing inventories. Verify sponsor conflicts, recovery from bankruptcy, promotion and an older save migration.
+
+## 12 — Audio and atmosphere
+
+- [ ] Layer original machinery and industrial recordings over the existing generated sounds.
+- [ ] Add spatial audio, venue acoustics, crowd reactions, announcers and workshop ambience.
+- [ ] Add adaptive fight music and separate volume controls for effects, ambience, speech and music.
+
+**Exit:** Locate a hit by ear and distinguish a stall, break and landing during a busy fight. Check headphones
+and speakers, saved mix settings, mute, pause, rematches and transitions back to the workshop.
+
+## 13 — Desktop release and accessibility
+
+- [ ] Add keyboard and gamepad remapping, resolution and fullscreen controls, and localization.
+- [ ] Profile and optimize graphics presets on native GPUs. Verify physical controllers and audio devices.
+- [ ] Automate clean imports, regression tests, exports and smoke tests for Windows, Linux and macOS.
+- [ ] Produce standalone desktop packages that do not require the editor or a development environment.
+
+**Exit:** On each supported OS, install a clean package, rebind controls, switch language and display mode,
+play local versus with two devices, and save and resume a career. Publish the hardware and frame-time results.
+
+## 14 — Online multiplayer (optional)
+
+- [ ] Decide whether to pursue network play after the offline release. Prototype a two-player exhibition first.
+- [ ] Validate remote builds and handle latency, packet loss, disconnects and conflicting results.
+
+**Exit if approved:** Finish a match on two machines under simulated network faults. Both players must see the
+same verdict or an explicit cancellation. Confirm that offline play still works and career saves are unchanged.

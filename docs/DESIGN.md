@@ -3,6 +3,7 @@
 **Build the hit you want to land.** Run a small team, design a machine, then drive it yourself.
 The same trade-off should be visible at the sponsor desk, on the grid, and at the first collision.
 This is an original PC robot sport with fictional teams, branding, venues, and equipment.
+See the [implementation plan](#implementation-plan) for proposed changes after Phase 6.
 
 ## One week in the pits
 
@@ -104,7 +105,7 @@ Stylized industrial sport: exposed mechanisms, readable metal and polymer surfac
 functional arena lighting, sparks, debris, and visible damage. Prioritize readable motion over photorealism.
 Label critical state with text or shape as well as color. Keep menus legible, focus visible, and controls discoverable.
 
-### Rendering choices for the shared camera
+### Current rendering choices for the shared camera
 
 Use the GL Compatibility renderer. Check the widest camera view and an overturned machine before
 adding detail. Keep workshop and showcase supports in their own views.
@@ -124,3 +125,62 @@ adding detail. Keep workshop and showcase supports in their own views.
 Drive noise follows load and ground travel. Tool loops follow spin and combustion. Use separate
 pneumatic, impact, scrape and break sounds. A hard landing is audible even when it causes no damage.
 Keep generated samples shared, playback local to the bout, and feedback independent of scoring.
+
+## Implementation plan
+
+These are proposals, not current capabilities. The [roadmap](../ROADMAP.md) tracks tasks and exit checks.
+Start with the physical robot: the workshop, damage effects, AI and career all need to agree on what a part does.
+
+### 7 — Make the simulated robot match the build
+
+1. **Reproduce the invisible corner.** The visible base plate is gone, but `robot/fighter.gd` still creates
+   a full rectangular collider and four fixed tire supports. Drive a sparse build past a narrow obstacle.
+   Repeat with the corner filled. Capture contact points, trajectories and the visible footprint.
+2. **Build the collision shapes.** Use the same part IDs, transforms and footprints as `RobotAssembly`.
+   Keep one compound `RigidBody3D`, not one joint per component. Reserve the overall bounds for framing
+   and broad checks. Test rotated parts, gaps, moving tools and the underside of an overturned robot.
+3. **Move traction to the installed wheels.** Apply suspension, grip and drive forces at actual contacts.
+   Compare a symmetric build, an offset drive and a missing wheel. Recheck steering, braking and recovery
+   before tuning class-specific mass, inertia and motor response. Keep the arena scale stable.
+4. **Make damage change contact.** Remove a detached module's shape and account for its mass once.
+   Update balance and attached tools together. Limit loose bodies and clean them up on restart. Start with
+   discrete dented and bent states that change clearance; do not require a continuous deformation solver.
+5. **Connect power to work.** The workshop currently estimates endurance at full draw. Integrate actual
+   motor and tool demand over time in Wh. Account for stalls, release and depletion. Compare predicted
+   and measured endurance under steady load, then repeat with intermittent attacks and a damaged pack.
+
+Use the same assembly in practice, AI, local and official bouts. Add regression cases to the isolated test
+runner and replay the six-division campaign before treating the new physics as the baseline.
+
+### 8–10 — Render, build and fight with the same parts
+
+- **8 · Rendering.** Start with one robot and one venue. Match detailed meshes to the new collision shapes
+  and derive dents, exposed wiring and wear from part condition. Compare material maps, lighting, dynamic
+  reflections, restrained bloom and grading at fixed camera positions. Keep a GL Compatibility preset.
+  Test localized smoke before considering Forward+ volumetrics. A mirrored floor and interior mapping
+  remain unnecessary. Scale back effects and spectators before sacrificing visibility or control response.
+- **9 · Workshop.** Extend the single-layer grid and named sockets rather than adding a second builder.
+  Store mechanical choices and cosmetics separately in versioned blueprints. Validate mass, power and the
+  full travel of clamps and articulated tools. Paint and decals must not change physics. Compare gearing,
+  armor and wheel choices against repeatable acceleration, turning, stall and endurance trials.
+- **10 · Combat.** Adapt rival tactics using observable actions and the same commands available to humans.
+  Define hazard knockouts separately from accidental escapes. Use drills to test each new hazard and tool.
+  Replay recorded poses and events at normal or slow speed without running damage, judging or payouts again.
+
+### 11–14 — Extend the career and prepare for release
+
+- **11 · Career.** Isolate saves and backups by career slot before adding new state. Replace the current
+  rotation of rival wins with results based on the entrants. Persist results and rival designs so a reload
+  cannot reroll the standings. Use reputation to unlock offers and events. Show conflicting terms before
+  signing multiple sponsors. Price research, manufacturing, staff and facilities against a viable loaner
+  recovery path. Keep each official settlement idempotent across retries and save migrations.
+- **12 · Audio.** Use the existing actuator, impact and landing events to trigger original recordings and
+  synthesized layers. Separate mix controls by source. Test whether players can hear critical failures over
+  spatial reflections, the crowd, commentary and music. Preserve quiet and mute settings across modes.
+- **13 · Release.** Start native GPU profiling during Phase 8. Record frame times by hardware, venue and
+  preset, separately from headless simulation timings. Test remapping, controller ownership, translated
+  menus and focus at supported resolutions. Extend Linux build checks to automated standalone exports;
+  verify Windows, Linux and macOS packages on clean machines without Godot or the Nix store.
+- **14 · Optional online play.** Keep this outside the offline release criteria. If approved, start in Free
+  Mode. Test how to resolve conflicting simulation results, validate builds and handle disconnects before
+  choosing a networking model. Do not let remote match data modify a career.
