@@ -178,6 +178,14 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	state.apply_force(-steer, offset - right * arm)
 
 
+# Downward speed arrested by the floor this step, in m/s. Ignore upward
+# launches and sustained contact while rolling or sliding.
+func landing_speed() -> float:
+	if not _on_floor:
+		return 0.0
+	return maxf(0.0, minf(linear_velocity.y, 0.0) - _last_velocity.y)
+
+
 func touching_rival() -> bool:
 	return _contact_count > 0
 

@@ -7,6 +7,7 @@ var events: Array[Dictionary] = []
 
 
 func _run() -> void:
+	_waveforms()
 	await _split_shift()
 	await _burn()
 	await _spinner("horizontal")
@@ -26,6 +27,22 @@ func _run() -> void:
 		await create_timer(0.4).timeout
 	print("Damage: %d failed" % failed)
 	quit(1 if failed else 0)
+
+
+func _waveforms() -> void:
+	var samples: Array[PackedByteArray] = []
+	for kind in CombatFoley.LOOPS + CombatFoley.HITS + [&"piston"]:
+		var wave := CombatFoley.clip(kind)
+		var data := wave.data
+		_check(wave.get_length() > 0.2 and wave == CombatFoley.clip(kind)
+			and data.count(0) < data.size() and data not in samples, "distinct cached waveform for %s" % kind)
+		samples.append(data)
+		if kind in CombatFoley.LOOPS:
+			_check(wave.loop_mode == AudioStreamWAV.LOOP_FORWARD and wave.loop_begin > 0
+				and wave.loop_begin < wave.loop_end and wave.loop_end * 2 == data.size(),
+				"%s loops after its lead-in" % kind)
+		else:
+			_check(wave.loop_mode == AudioStreamWAV.LOOP_DISABLED, "%s is a one-shot" % kind)
 
 
 func _arena(left: RobotSpec, right: RobotSpec, gap: float, tail := true) -> void:
@@ -97,9 +114,11 @@ func _split_shift() -> void:
 		"fork lowers the visible blade to its simulated cutting pose")
 	_check(bout.effects.get_child_count() > 3 and pack.remaining < pack.data.armor, "live cutting creates sparks and component wear")
 	var sound := bout.effects.get_child(0) as AudioStreamPlayer
-	_check(sound.stream is AudioStreamWAV and sound.stream.get_length() > 0.2,
-		"feedback uses a synthesized impact waveform")
+	_check(sound.stream is AudioStreamPolyphonic and sound.stream.polyphony == ImpactEffects.VOICE_LIMIT,
+		"overlapping hits have independent, bounded voices")
 	if capture:
+		_check(sound.playing and sound.get_stream_playback() is AudioStreamPlaybackPolyphonic,
+			"real saw contact starts the impact mixer")
 		_check(bout.machinery._voices[0].rotor.playing and not bout.machinery._voices[0].jet.playing,
 			"saws drive the rotor loop, not the burner")
 		await _capture("cutting")
@@ -124,7 +143,7 @@ func _split_shift() -> void:
 	_tap(KEY_R)
 	await _wait(8)
 	_check(_part(bout.fighters[1], "pack").integrity() == 1.0 and bout.fighters[1].mobile
-		and reports.back().damage[1][pack_id].lost and bout.effects.get_child_count() == 1,
+		and reports.back().damage[1][pack_id].lost and bout.effects.get_child_count() == 1 and not sound.playing,
 		"rematch restores parts and clears FX without rewriting the prior result")
 	_check(draft.to_dict() == before and spec.parts == source and target.parts == opponent,
 		"combat leaves both specs and the workshop draft unchanged")

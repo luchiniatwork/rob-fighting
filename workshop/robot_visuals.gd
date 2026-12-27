@@ -10,6 +10,7 @@ const DARK := Color("17212d")
 const RUBBER := Color("0a101a")
 const LAMP := Color("58fada")
 const DEFAULT_PAINT := Color("ff702a")
+static var _finish: ImageTexture
 var by_id: Dictionary[String, Node3D] = {}
 var _paint: Color
 var _materials := {}
@@ -19,8 +20,7 @@ static func build(spec: RobotSpec, paint: Color = DEFAULT_PAINT) -> RobotVisuals
 	var model := RobotVisuals.new()
 	model.name = "Build"
 	model._paint = paint
-	var shell := spec.hull_size
-	model._box(model, Vector3(0, -0.225, 0), Vector3(shell.x, 0.07, shell.z), GUNMETAL)
+	# The hull is a collision envelope, not a visible plate. Empty cells stay open.
 	var poses := {}
 	for part in spec.parts:
 		var node := Node3D.new()
@@ -132,6 +132,9 @@ func _detail(node: Node3D, part: Dictionary) -> void:
 				_box(node, Vector3(0, top + 0.01, z * size.z * 0.38), Vector3(size.x * 0.81, 0.024, 0.02), STEEL)
 		"core":
 			_box(node, Vector3.ZERO, size, GUNMETAL)
+			# Identify the overturned bot without covering the surrounding components.
+			for x in [-1, 1]:
+				_box(node, Vector3(x * 0.15, -top, 0), Vector3(0.055, 0.025, 0.42), _paint)
 			_box(node, Vector3(0, top, 0), size * Vector3(0.90, 0.07, 0.93), _paint)
 			for x in [-1, 1]:
 				for z in [-0.09, 0.045]:
@@ -222,9 +225,14 @@ func _mesh(parent: Node3D, pos: Vector3, mesh: Mesh, color: Color) -> MeshInstan
 	if not _materials.has(color):
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = color
-		mat.metallic = 0.4 if color in [STEEL, GUNMETAL] else 0.09
-		mat.roughness = 0.64
-		mat.metallic_specular = 0.22
+		if color in [STEEL, GUNMETAL]:
+			mat.metallic = 0.6 if color == STEEL else 0.4
+			mat.roughness = 0.63 if color == STEEL else 0.82
+			mat.roughness_texture = _brushed_finish()
+			mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+		else:
+			mat.roughness = 0.9 if color == RUBBER else 0.57
+			mat.metallic_specular = 0.22
 		if color == LAMP:
 			mat.emission_enabled = true
 			mat.emission = LAMP
@@ -235,3 +243,19 @@ func _mesh(parent: Node3D, pos: Vector3, mesh: Mesh, color: Color) -> MeshInstan
 	instance.position = pos
 	parent.add_child(instance)
 	return instance
+
+
+# One tiled, mipmapped roughness map for bare metal. Mipmaps average the fine
+# grain in wide shots instead of flashing as a weapon turns under the lights.
+static func _brushed_finish() -> ImageTexture:
+	if _finish == null:
+		var image := Image.create(128, 128, false, Image.FORMAT_R8)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 923
+		for y in image.get_height():
+			var grain := rng.randf_range(0.49, 0.92)
+			for x in image.get_width():
+				image.set_pixel(x, y, Color(grain + rng.randf_range(-0.07, 0.07), 0, 0))
+		image.generate_mipmaps()
+		_finish = ImageTexture.create_from_image(image)
+	return _finish

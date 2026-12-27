@@ -58,6 +58,12 @@ func _drive_build(preset: int) -> float:
 	_check(is_equal_approx(bot.mass, expected.mass) and bot.center_of_mass.is_equal_approx(expected.center_of_mass), "workshop balance reaches physics")
 	var model := bot.find_child("Build", true, false) as RobotVisuals
 	_check(model != null and model.by_id.size() == expected.parts.size(), "arena displays every placed component")
+	for fighter in bout.fighters:
+		var build := fighter.find_child("Build", true, false) as RobotVisuals
+		var roots := fighter.spec.parts.filter(func(part: Dictionary) -> bool: return part.parent == "")
+		_check(build.get_child_count() == roots.size() and build.get_children().all(
+			func(node: Node) -> bool: return build.by_id.get(node.name) == node),
+			"only placed roots render on each fighter, without a deck under empty cells")
 	if capture and preset == 1:
 		await _capture("practice")
 	_key(KEY_S)

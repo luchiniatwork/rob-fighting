@@ -2,7 +2,7 @@ class_name ImpactEffects
 extends Node3D
 ## Short-lived, cosmetic fragments only. Never generate physics contacts.
 const CAP := 72
-const RATE := 22050
+const VOICE_LIMIT := 8
 var reduced_motion := false
 var sound_enabled := true
 var gain_db := 0.0
@@ -24,8 +24,12 @@ class Fragment:
 func _ready() -> void:
 	_sparks.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_hot.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_sound.stream = _clang()
-	_sound.max_polyphony = 6
+	var mix := AudioStreamPolyphonic.new()
+	mix.polyphony = VOICE_LIMIT
+	_sound.stream = mix
+	if sound_enabled and DisplayServer.get_name() != "headless":
+		for kind in CombatFoley.HITS:
+			CombatFoley.clip(kind)
 	add_child(_sound)
 
 
@@ -42,12 +46,8 @@ func burst(hit: CombatImpact, broken: bool, slot := 0) -> float:
 		force = maxf(force, 0.60)
 	if broken:
 		force = maxf(0.72, force)
-	_sound.volume_db = gain_db + lerpf(-24.0, -6.0, force)
-	_sound.pitch_scale = _rng.randf_range(0.9, 1.12) * (1.55 - force * 0.72)
-	# The headless display can run hundreds of rounds without pumping the
-	# audio driver. Don't queue inaudible playbacks there.
-	if (broken or hit.kind != "flame") and sound_enabled and DisplayServer.get_name() != "headless":
-		_sound.play()
+	if sound_enabled and (broken or hit.kind != "flame") and DisplayServer.get_name() != "headless":
+		_play_hit(hit, broken, force)
 	var count := 3 + roundi(19 * force)
 	if reduced_motion:
 		count = 3 if broken else 1
@@ -96,18 +96,17 @@ func _process(delta: float) -> void:
 		piece.mesh.scale = Vector3.ONE * minf(1.0, 12.0 * piece.life)
 
 
-# A noisy transient, a low thud and two inharmonic ringing steel modes.
-func _clang() -> AudioStreamWAV:
-	var clip := AudioStreamWAV.new()
-	clip.mix_rate = RATE
-	clip.format = AudioStreamWAV.FORMAT_16_BITS
-	var pcm := PackedByteArray()
-	pcm.resize(int(RATE * 0.29) * 2)
-	for i in pcm.size() / 2:
-		var t := float(i) / RATE
-		var attack := _rng.randf_range(-0.50, 0.50) * exp(-t * 57.0)
-		var body := 0.29 * sin(TAU * 119.0 * t) * exp(-t * 23.0)
-		var ring := (sin(TAU * 978.0 * t) + sin(TAU * 2317.0 * t)) * 0.1 * exp(-t * 19.0)
-		pcm.encode_s16(i * 2, roundi(32767.0 * (attack + body + ring)))
-	clip.data = pcm
-	return clip
+# Give every contact its own volume and pitch. A second hit must not retune
+# the ringing tail of the previous hit.
+func _play_hit(hit: CombatImpact, broken: bool, force: float) -> void:
+	var kind := &"slam"
+	if broken:
+		kind = &"break"
+	elif hit.glancing or hit.kind == "saw":
+		kind = &"scrape"
+	if not _sound.playing:
+		_sound.play()
+	var voices := _sound.get_stream_playback() as AudioStreamPlaybackPolyphonic
+	var level := gain_db + lerpf(-17.0, -7.5, force)
+	var pitch := _rng.randf_range(0.92, 1.08) * lerpf(1.10, 0.84, force)
+	voices.play_stream(CombatFoley.clip(kind), 0.0, level, pitch)

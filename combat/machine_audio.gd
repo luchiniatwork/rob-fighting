@@ -2,9 +2,6 @@ class_name MachineAudio
 extends Node
 ## Read the actual actuator states, never raw inputs. A fixed number of voices
 ## belongs to this bout. No bus or listener state survives a scene change.
-const RATE := 22050
-const LOOPS := [&"drive", &"rotor", &"jet"]
-static var _bank: Dictionary[StringName, AudioStreamWAV] = {}
 var _voices: Array[Dictionary] = []
 var _gain := 0.0
 
@@ -13,9 +10,9 @@ func setup(gain_db: float) -> void:
 	_gain = gain_db
 	for slot in 2:
 		var voices := {}
-		for kind in [&"drive", &"rotor", &"jet", &"piston"]:
+		for kind in [&"drive", &"rotor", &"jet", &"piston", &"slam"]:
 			var voice := AudioStreamPlayer.new()
-			voice.stream = _clip(kind)
+			voice.stream = CombatFoley.clip(kind)
 			add_child(voice)
 			voices[kind] = voice
 		_voices.append(voices)
@@ -33,8 +30,17 @@ func update(slot: int, body: Fighter) -> void:
 	var voices := _voices[slot]
 	var thrust := maxf(absf(body.command.throttle), absf(body.command.steering))
 	var load := thrust * (body.condition.drive.x + body.condition.drive.y) * 0.5
-	var speed := clampf(body.linear_velocity.length() / body.spec.top_speed, 0.0, 1.0)
-	_loop(voices.drive, load, 0.74 + speed * 0.72, -22.0)
+	var travel := body.linear_velocity.slide(Vector3.UP).length()
+	var speed := clampf(travel / body.spec.top_speed, 0.0, 1.0)
+	# A loaded motor growls at a standstill. Rolling adds tread noise as it coasts.
+	var roll := 0.32 * speed if body.mobile else 0.0
+	_loop(voices.drive, maxf(load, roll), 0.76 + speed * 0.57 + 0.11 * thrust, -20.0)
+	var landing := body.landing_speed()
+	if landing > 1.6:
+		var weight := clampf(landing / 5.0, 0.0, 1.0)
+		voices.slam.volume_db = _gain + lerpf(-16.0, -8.0, weight)
+		voices.slam.pitch_scale = lerpf(1.01, 0.71, weight)
+		voices.slam.play()
 	var spin := 0.0
 	var jet := false
 	var strike := body.reloading == Fighter.RELOAD and body.condition.power > 0.0 \
@@ -49,11 +55,11 @@ func update(slot: int, body: Fighter) -> void:
 			strike = true
 		if item.data.weapon == "lifter" and item.stroke > 0 and item.previous_pose == item.data.transform:
 			strike = true
-	_loop(voices.rotor, spin, 0.50 + spin * 1.25, -18.0)
-	_loop(voices.jet, float(jet), 1.0, -13.0)
+	_loop(voices.rotor, spin, 0.47 + spin * 0.79, -18.0)
+	_loop(voices.jet, float(jet), 1.0, -15.0)
 	if strike:
-		voices.piston.volume_db = -9.0 + _gain
-		voices.piston.pitch_scale = 1.2 if body.spec.weapon == &"flipper" else 0.82
+		voices.piston.volume_db = -11.0 + _gain
+		voices.piston.pitch_scale = 1.05 if body.spec.weapon == &"flipper" else 0.82
 		voices.piston.play()
 
 
@@ -66,35 +72,3 @@ func _loop(voice: AudioStreamPlayer, strength: float, pitch: float, level: float
 	voice.volume_db = level + _gain + linear_to_db(strength)
 	if not voice.playing:
 		voice.play()
-
-
-# Periodic harmonics for the motor and blade, filtered noise for a gas jet,
-# descending knock with an exhaust tail for the pneumatic tools.
-static func _clip(kind: StringName) -> AudioStreamWAV:
-	if _bank.has(kind):
-		return _bank[kind]
-	var clip := AudioStreamWAV.new()
-	clip.mix_rate = RATE
-	clip.format = AudioStreamWAV.FORMAT_16_BITS
-	var pcm := PackedByteArray()
-	pcm.resize(RATE) # Half a second of mono 16-bit samples.
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 612
-	var hiss := 0.0
-	for i in pcm.size() / 2:
-		var t := float(i) / RATE
-		var phase := TAU * t
-		var sample := 0.0
-		hiss = lerpf(hiss, rng.randf_range(-1.0, 1.0), 0.36)
-		match kind:
-			&"drive": sample = 0.40 * sin(94 * phase) + 0.16 * sin(282 * phase) + 0.07 * sin(564 * phase)
-			&"rotor": sample = sin(252 * phase) * (0.28 + 0.08 * sin(26 * phase)) + 0.12 * sin(758 * phase)
-			&"jet": sample = hiss * (0.70 + 0.16 * sin(32 * phase)) + 0.14 * sin(68 * phase)
-			&"piston": sample = 0.55 * sin(phase * (220 - 500 * t)) * exp(-23 * t) + hiss * exp(-10 * t)
-		pcm.encode_s16(i * 2, roundi(32767.0 * clampf(sample, -1.0, 1.0)))
-	clip.data = pcm
-	if kind in LOOPS:
-		clip.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		clip.loop_end = pcm.size() / 2
-	_bank[kind] = clip
-	return clip

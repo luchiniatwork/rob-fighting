@@ -103,3 +103,24 @@ Copy a blueprint into a bout. Free Mode must never alter career inventory, stand
 Stylized industrial sport: exposed mechanisms, readable metal and polymer surfaces, bold team markings,
 functional arena lighting, sparks, debris, and visible damage. Prioritize readable motion over photorealism.
 Label critical state with text or shape as well as color. Keep menus legible, focus visible, and controls discoverable.
+
+### Rendering choices for the shared camera
+
+Use the GL Compatibility renderer. Check the widest camera view and an overturned machine before
+adding detail. Keep workshop and showcase supports in their own views.
+
+| Technique | Decision |
+| --- | --- |
+| Detailed geometry | Model working parts, teeth, treads and pivots. Show the underside of each module, not a rectangle representing the collision hull. |
+| PBR textures | Use a shared brushed roughness map on exposed robot metals. Keep rubber matte and paint legible. The three arena decks use albedo artwork, not full material map sets. |
+| Planar reflections | Omit the mirrored scene pass. The matte, marked floor needs contact shadows, not a second image of the fighters. |
+| Emissive bloom | Lamps and strips emit; there is no bloom pass. Keep small indicators distinct from sparks and team markings. |
+| Volumetric smoke | Omit it. The flame cone shows reach, and sparks and debris show contact without lingering over the fight. Godot's volumetric fog requires Forward+. |
+| Color grading | Use venue palettes and lighting, not a global color correction or LUT. Keep team colors consistent across venues. |
+| Interior mapping | No windows or facades need simulated rooms. Expose the real modules when armor comes off. |
+
+### Sound
+
+Drive noise follows load and ground travel. Tool loops follow spin and combustion. Use separate
+pneumatic, impact, scrape and break sounds. A hard landing is audible even when it causes no damage.
+Keep generated samples shared, playback local to the bout, and feedback independent of scoring.

@@ -182,7 +182,11 @@ func _flip() -> void:
 	await _strike()
 	var target := bout.fighters[1]
 	_check(target.position.y > 1.0 and not target.mobile and _framed(), "timed strike physically launches the opponent")
-	await _wait(95)
+	var landing := 0.0
+	for i in 95:
+		await physics_frame
+		landing = maxf(landing, target.landing_speed())
+	_check(landing > 1.6 and target.landing_speed() < 0.1, "landing feedback distinguishes a hard fall from resting")
 	_check(target.basis.y.y < -0.85 and bout.immobilized[1] > 1.0, "overturned wedge starts a count despite sliding")
 	await _wait(460)
 	_check(bout.report.is_empty() and bout.immobilized[1] > 9.0, "no early knockout")
