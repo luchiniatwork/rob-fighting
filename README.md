@@ -94,6 +94,28 @@ Drive close before firing the flipper. Use it again if you land upside down. A w
 By default, an overturned robot has 10 seconds to recover. Three judges decide if time runs out.
 Use **Left/Right** on the results screen to page through damaged parts and lost attachments.
 
+## Develop with Nix
+
+With `nix-command` and `flakes` enabled, run these commands from the project root on
+x86-64 or ARM64 Linux, or Apple silicon macOS. The shell provides Godot 4.8 from `flake.lock`.
+
+```sh
+nix develop
+godot --headless --editor --path . --quit
+godot --path .
+```
+
+On Linux, run `nix develop -c tests/run.sh` to test your working tree, or `nix flake check -L`
+to test a clean copy of the Git-tracked files. To build and play the native Linux release:
+
+```sh
+nix build
+./result/bin/rob-fighting
+```
+
+The build uses the matching Godot export template from Nix. No editor setup is required.
+The result depends on the Nix store; it is not a standalone distribution.
+
 ## Tests
 
 On Linux, run `tests/run.sh` for a headless import, startup check, and isolated gameplay suites.

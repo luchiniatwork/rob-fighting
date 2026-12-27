@@ -4,3 +4,7 @@
 export_credentials.cfg
 /build/
 /exports/
+
+# Nix build output links
+/result
+/result-*
