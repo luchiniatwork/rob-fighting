@@ -12,9 +12,9 @@ static func hammer_pose(pivot: Transform3D, stroke: float) -> Transform3D:
 	return pivot.rotated_local(Vector3.RIGHT, angle).translated_local(Vector3.FORWARD * HAMMER_LENGTH)
 
 
-static func lift_pose(part: Dictionary, stroke: float) -> Transform3D:
+static func lift_pose(part: Dictionary, stroke: float, angle := LIFT_ANGLE) -> Transform3D:
 	var heel := Vector3(0, -part.size.y, part.size.z) * 0.5
-	var turn := Basis(Vector3.RIGHT, LIFT_ANGLE * stroke)
+	var turn := Basis(Vector3.RIGHT, angle * stroke)
 	return part.transform * Transform3D(turn, heel - turn * heel)
 
 

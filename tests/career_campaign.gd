@@ -102,16 +102,15 @@ func _season() -> void:
 				_check(host.club.state.deal.id == sponsor and host.club.state.deal.played == 0, "renewed " + sponsor)
 		# Refit against scouted opponents, using the selectable class plans.
 		match host.club.state.division:
-			"featherweight":
-				await _refit("lifter" if host.club.rival_id() in ["hoist", "needle"] else "hammer")
-			"lightweight":
-				match host.club.rival_id():
-					"hoist": await _refit("hammer")
-					"twin": await _refit("flick")
-					_: await _refit("saw")
-			"heavyweight":
+			"beetleweight":
 				if i > 0:
-					await _refit("bar" if host.club.rival_id() == "crown" else "saw")
+					await _refit("flick" if host.club.rival_id() == "gale" else "saw")
+			"featherweight":
+				await _refit("flick" if host.club.rival_id() == "etch" else "drum")
+			"lightweight":
+				await _refit("flick")
+			"heavyweight":
+				await _refit("flick")
 		if i == 5 and host.club.state.division == "antweight":
 			await _build_saw()
 		await _choose("pagescout")
@@ -188,28 +187,46 @@ func _drive_round() -> void:
 	# separately renders both complete fights, including a launch and KO.
 	if capture:
 		RenderingServer.render_loop_enabled = false
-	if host.club.team().season > 1 or host.club.state.division not in ["antweight", "beetleweight"]:
-		await _pursue()
-		if capture:
-			RenderingServer.render_loop_enabled = true
-		return
-	# Rush the high-torque drum before it can spin up.
-	if host.club.rival_id() != "gale":
+	var rival := host.club.rival_id()
+	var division: String = host.club.state.division
+	if division == "antweight" and rival in ["zip", "etch"] and bout.fighters[0].spec.weapon == &"flipper":
 		await _wait(10)
-	_key(KEY_W)
-	if bout.fighters[0].spec.weapon == &"flipper":
-		await _wait(42)
+		_key(KEY_W)
+		await _wait(40) # Catch the nose before the lighter wedge rides over the jack.
 		_tap(KEY_SPACE)
 		await _wait(7)
 		_key(KEY_W, false)
-	else:
+		while bout.report.is_empty():
+			await _wait(10)
+	elif division == "antweight" and rival == "clamp" and bout.fighters[0].spec.weapon == &"saw":
+		await _wait(10)
+		_key(KEY_W)
 		_key(KEY_SPACE)
 		_key(KEY_E)
-	while bout.report.is_empty():
-		await _wait(10)
-	_key(KEY_W, false)
-	_key(KEY_SPACE, false)
-	_key(KEY_E, false)
+		while bout.report.is_empty():
+			await _wait(10)
+		_key(KEY_W, false)
+		_key(KEY_SPACE, false)
+		_key(KEY_E, false)
+	else:
+		# Let the rival commit before closing. On a mirror match, wind
+		# up the saws immediately rather than meeting a full-speed pair cold.
+		var delay: Dictionary = {
+			"antweight": {"zip": 16},
+			"beetleweight": {"latch": 12, "shear": 16},
+			"featherweight": {"hoist": 6},
+			"lightweight": {"twin": 6},
+			"middleweight": {"morse": 6, "ballast": 6, "gale": 6},
+			"heavyweight": {"arc": 6, "ballast": 12},
+		}
+		await _wait(delay.get(division, {}).get(rival, 0))
+		if division == "beetleweight" and rival == "twin":
+			_key(KEY_W)
+			_key(KEY_SPACE)
+			await _wait(18)
+			_key(KEY_SPACE, false)
+			_key(KEY_W, false)
+		await _pursue()
 	if capture:
 		RenderingServer.render_loop_enabled = true
 
@@ -219,6 +236,8 @@ func _drive_round() -> void:
 func _pursue() -> void:
 	var player := bout.fighters[0]
 	var rival := bout.fighters[1]
+	# Fire early into the opposing jack’s charge; hold through the sweep.
+	var reach := 4.2 if host.club.rival_id() == "tilt" else 2.75
 	var keys := [KEY_W, KEY_A, KEY_D, KEY_SPACE, KEY_E]
 	var held := {}
 	while bout.report.is_empty():
@@ -227,7 +246,7 @@ func _pursue() -> void:
 		var angle := atan2(aim.x, -aim.z) + player.angular_velocity.y * 0.17
 		var fire := true
 		if player.spec.weapon == &"flipper":
-			fire = player.global_basis.y.y < 0 or (gap.length() < 2.75 and absf(angle) < 0.52)
+			fire = player.global_basis.y.y < 0 or (gap.length() < reach and absf(angle) < 0.52)
 		if player.spec.weapon == &"hammer":
 			fire = gap.length() < 3.35 and absf(angle) < 0.38
 		if player.spec.weapon == &"lifter":

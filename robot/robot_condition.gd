@@ -3,7 +3,11 @@ extends RefCounted
 ## One disposable set per fighter. Module.data is read-only assembly data;
 ## the pose, wear and actuator state here never go into the draft or spec.
 
+signal geometry_changed
+
 class Module:
+	var dented := false
+	var bent := false
 	var data: Dictionary
 	var pose: Transform3D
 	var previous_pose: Transform3D
@@ -21,18 +25,53 @@ class Module:
 	var exposure := 0.0
 	var tick := 0.0
 	var hits := 0
+	var grounded := false
+	var contact := Vector3.ZERO
+	var compression_m := 0.0
+	var force_n := Vector3.ZERO
+	var load := 0.0
+	var blocked := false
+	var load_s := 0.0
+	var stalled := false
+	var resistance := 0.0
+	var charge_wh := 0.0
+	var capacity_wh := 0.0
 
 	func _init(record: Dictionary) -> void:
 		data = record
 		pose = record.transform
 		previous_pose = pose
 		remaining = record.armor
+		if record.function == "power":
+			capacity_wh = PartCatalog.PARTS[record.definition].wh
+			charge_wh = capacity_wh
+
+	func pack_health() -> float:
+		# Career wear can reduce the starting armor of an installed pack.
+		return clampf(remaining / PartCatalog.PARTS[data.definition].armor, 0.0, 1.0) if intact() else 0.0
 
 	func intact() -> bool:
 		return remaining > 0.0 and disabled_by.is_empty()
 
 	func integrity() -> float:
 		return remaining / data.armor if intact() else 0.0
+
+	# Crushed armor hangs lower. A bent panel can foul the track;
+	# impacts above its new top edge no longer see the old armor.
+	func deform() -> bool:
+		if data.function not in ["armor", "structure"] or not intact():
+			return false
+		var was_dented := dented
+		var was_bent := bent
+		dented = integrity() <= 0.75
+		bent = integrity() <= 0.4
+		if dented == was_dented and bent == was_bent:
+			return false
+		pose = data.transform
+		pose.origin.y -= 0.095 if bent else 0.035
+		if bent:
+			pose = pose.rotated_local(Vector3.RIGHT, -0.18)
+		return true
 
 	func bounds() -> AABB:
 		return pose * AABB(-data.size * 0.5, data.size)
@@ -44,7 +83,11 @@ var ramp: Module
 var control := true
 var power := 1.0
 var drive := Vector2.ONE
-var _draw := 0.0
+var energy_wh := 0.0
+var capacity_wh := 0.0
+var draw_w := 0.0
+var _supply_w := 0.0
+var _packs: Array[Module] = []
 var _rated := Vector2.ZERO
 
 
@@ -54,7 +97,8 @@ func _init(spec: RobotSpec) -> void:
 	for part in spec.parts:
 		var item := Module.new(part)
 		modules[part.id] = item
-		_draw += part.power_w
+		if part.function == "power":
+			_packs.append(item)
 		if part.function == "drive":
 			_rated[_side(part)] += PartCatalog.PARTS[part.definition].thrust
 		if part.function in ["weapon", "arm"]:
@@ -69,7 +113,10 @@ func _side(part: Dictionary) -> int:
 
 
 func _refresh() -> void:
-	var supply := 0.0
+	var rated := 0.0
+	_supply_w = 0.0
+	capacity_wh = 0.0
+	energy_wh = 0.0
 	var thrust := Vector2.ZERO
 	# Assembly records are topologically ordered. A detached subtree counts
 	# as lost, but its unstruck children aren't scored as additional breaks.
@@ -80,16 +127,63 @@ func _refresh() -> void:
 		if not item.intact():
 			item.spin = 0.0
 			item.firing = false
+			item.stalled = false
+			item.grounded = false
+			item.force_n = Vector3.ZERO
+			item.load = 0.0
+		else:
+			rated += part.power_w
 		match part.function:
 			"control": control = item.intact()
-			"power": supply += PartCatalog.PARTS[part.definition].supply * item.integrity()
+			"power":
+				# A damaged cell loses a share of its *remaining* energy. Repeated
+				# refreshes (other parts breaking) cannot drain it a second time.
+				var pack: Dictionary = PartCatalog.PARTS[part.definition]
+				var usable: float = pack.wh * item.pack_health()
+				if usable < item.capacity_wh:
+					item.charge_wh *= usable / item.capacity_wh
+					item.capacity_wh = usable
+				energy_wh += item.charge_wh
+				capacity_wh += item.capacity_wh
+				if item.charge_wh > 0.0:
+					_supply_w += pack.supply * item.pack_health()
 			"drive": thrust[_side(part)] += PartCatalog.PARTS[part.definition].thrust * item.integrity()
-	power = minf(1.0, supply / maxf(_draw, 1.0)) if control else 0.0
+	# Keep enough current in reserve for all connected actuators. This
+	# limits peak output, not the energy billed to an idle motor.
+	power = minf(1.0, _supply_w / maxf(rated, 1.0)) if control else 0.0
 	drive = thrust / _rated.max(Vector2.ONE) * power
 	if power <= 0.0:
 		for item in tools:
+			item.stalled = false
+			item.load = 0.0
 			item.spin = 0.0
 			item.firing = false
+
+
+# Called once per live physics tick, not from the skin or HUD. Pack
+# current is shared in proportion to each pack's surviving output rating.
+func consume(delta: float) -> void:
+	draw_w = 0.0
+	if power <= 0.0 or delta <= 0.0 or _packs.is_empty():
+		return
+	var watts := 0.0
+	for item: Module in modules.values():
+		if item.intact():
+			watts += item.data.power_w * (1.0 if item.data.function == "control" else item.load)
+	var demand := minf(_supply_w, watts)
+	var exhausted := false
+	for item in _packs:
+		if item.charge_wh <= 0.0:
+			continue
+		var share: float = PartCatalog.PARTS[item.data.definition].supply * item.pack_health() / _supply_w
+		var used := minf(item.charge_wh, demand * share * delta / 3600.0)
+		item.charge_wh -= used
+		energy_wh -= used
+		draw_w += used * 3600.0 / delta
+		if item.charge_wh <= 0.0:
+			exhausted = true
+	if exhausted:
+		_refresh()
 
 
 func can_drive() -> bool:
@@ -101,6 +195,7 @@ func can_drive() -> bool:
 # through a broken layer. Uncovered gaps really do expose internal modules.
 func strike(point: Vector3, incoming: Vector3, amount: float, source: String) -> Dictionary:
 	var result := {"damage": 0.0, "breaches": 0, "failures": 0, "broken": [], "parts": []}
+	var changed := false
 	var direction := incoming.normalized()
 	var start := point - direction * (0.9 if source == "ram" else 0.12)
 	var layers: Array[Dictionary] = []
@@ -119,6 +214,8 @@ func strike(point: Vector3, incoming: Vector3, amount: float, source: String) ->
 		var spent := minf(amount, item.remaining)
 		item.remaining -= spent
 		item.damage_source = source
+		if item.deform():
+			changed = true
 		amount -= spent
 		result.damage += spent
 		result.parts.append(item.data.id)
@@ -131,6 +228,8 @@ func strike(point: Vector3, incoming: Vector3, amount: float, source: String) ->
 			_refresh()
 	if result.damage > 0.0:
 		_refresh()
+	if changed or not result.broken.is_empty():
+		geometry_changed.emit()
 	return result
 
 
@@ -143,6 +242,7 @@ func snapshot() -> Dictionary:
 			"armor": part.armor, "damage": part.armor - item.remaining,
 			"failed": item.remaining <= 0.0, "lost": not item.intact(),
 			"disabled_by": item.disabled_by, "last_hit": item.damage_source,
-			"hits": item.hits,
+			"hits": item.hits, "dented": item.dented, "bent": item.bent,
+			"charge_wh": item.charge_wh, "stalled": item.stalled,
 		}
 	return parts

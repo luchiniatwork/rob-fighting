@@ -12,6 +12,7 @@ var _tags: Array[Label] = []
 var _local := false
 var _count_s := CombatMatch.COUNT
 var _title: Array[Label] = []
+var _energy: Array[Label] = []
 var _tool: Array[Label] = []
 var _last_tools: Array[String] = ["", ""]
 var _alert: Array[Label] = []
@@ -81,6 +82,12 @@ func _header(screen: Control) -> void:
 		accent.offset_left = 522 if slot else 20
 		accent.offset_right = accent.offset_left + 6
 		_title.append(_line(group, 1, 29, 22, TEAM[slot], side))
+		_energy.append(_line(group, 4, 25, 15, MUTED,
+			HORIZONTAL_ALIGNMENT_LEFT if slot else HORIZONTAL_ALIGNMENT_RIGHT))
+		if slot:
+			_title[slot].offset_left += 156
+		else:
+			_title[slot].offset_right -= 156
 		_tool.append(_line(group, 29, 40, 15, Color.WHITE, side))
 		_tool[slot].add_theme_constant_override("line_spacing", 0)
 		_alert.append(_line(group, 68, 22, 15, HOT, side))
@@ -204,6 +211,10 @@ func feedback(slot: int, target: Fighter, hit: CombatImpact, result: Dictionary)
 		var damaged: String = result.broken.back() if not result.broken.is_empty() else result.parts.front()
 		var part := target.condition.modules[damaged].data
 		text += "   /   " + PartCatalog.PARTS[part.definition].label
+		if target.condition.modules[damaged].bent:
+			text += " BENT"
+		elif target.condition.modules[damaged].dented:
+			text += " DENT"
 		if not result.broken.is_empty():
 			text = PartCatalog.PARTS[part.definition].label + " LOST"
 			if result.broken.size() > 1:
@@ -238,6 +249,8 @@ func _status(body: Fighter) -> String:
 			state = "LOST"
 		elif body.condition.power <= 0.0 and part.weapon != "wedge":
 			state = "Offline"
+		elif item.stalled:
+			state = "STALL"
 		elif part.weapon == "hammer":
 			state = "Strike" if item.firing else ("%.1fs" % item.cooldown if item.cooldown > 0 else "Ready")
 		elif part.weapon == "lifter":
@@ -286,13 +299,17 @@ func refresh(seconds: float, fighters: Array[Fighter], counts: Array[float]) -> 
 	for slot in 2:
 		var body := fighters[slot]
 		var state := body.condition
+		if body.spec.has_layout():
+			_energy[slot].text = "%.1f Wh  /  %d W" % [state.energy_wh, roundi(state.draw_w)]
+		else:
+			_energy[slot].text = ""
 		_show_tools(slot, _status(body))
 		_until[slot] -= get_physics_process_delta_time()
 		var status := ""
 		if not state.control:
 			status = "Control lost"
 		elif state.power <= 0.0:
-			status = "No power"
+			status = "Pack empty" if state.energy_wh <= 0 and state.capacity_wh > 0 else "No power"
 		elif not state.can_drive():
 			status = "Drive lost"
 		elif counts[slot] >= 0.35 and body.spec.weapon == &"flipper" and (not state.ramp or state.ramp.intact()):
@@ -302,6 +319,10 @@ func refresh(seconds: float, fighters: Array[Fighter], counts: Array[float]) -> 
 		else:
 			if _until[slot] > 0.0:
 				status = _damage_text[slot]
+			elif state.tools.any(func(item: RobotCondition.Module) -> bool: return item.stalled):
+				status = "Stall: release and back away"
+			elif body.running_gear and body.running_gear.wheels.any(func(w: RobotCondition.Module) -> bool: return w.stalled):
+				status = "Drive stalled"
 			elif state.power < 1.0:
 				status = "Power limited to " + _output(state.power)
 			if state.drive.x < 0.995 or state.drive.y < 0.995:

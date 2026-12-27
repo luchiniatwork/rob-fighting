@@ -102,10 +102,16 @@ func _drive() -> void:
 	_tap(KEY_R)
 	await _wait(10)
 	_key(KEY_W)
-	await _wait(155)
+	# Brake on approach: a full-speed charge now scoops the wedge off
+	# both of its wheels. This drill requires a *grounded* wall pin.
+	await _wait(48)
+	_key(KEY_F)
+	await _wait(18)
+	_key(KEY_F, false)
+	await _wait(129)
 	_key(KEY_W, false)
 	_check(bout.fighters[1].position.x > 8.8 and bout.fighters[1].position.x < 10.0, "collision pushes wedge into solid perimeter")
-	_check(bout.fighters[0].mobile and bout.fighters[1].mobile, "a wall pin alone does not start the count")
+	_check(bout.fighters[0].mobile and bout.fighters[1].mobile and bout.fighters[0].touching_rival(), "a wall pin alone does not start the count")
 	_tap(KEY_R)
 	await _wait(10)
 	bout.fighters[0].position = Vector3(-8.8, 0.5, 5.5)

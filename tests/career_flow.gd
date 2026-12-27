@@ -200,7 +200,7 @@ func _play(official: bool) -> void:
 	_tap(KEY_TAB)
 	_check(is_instance_valid(entrant) and bout.managed_round and not bout.local_versus, "managed combat rejects resets and player swaps")
 	_key(KEY_W)
-	await _wait(42)
+	await _wait(40) # Catch the nose before the lighter wedge rides over the jack.
 	_tap(KEY_SPACE)
 	await _wait(7)
 	_key(KEY_W, false)

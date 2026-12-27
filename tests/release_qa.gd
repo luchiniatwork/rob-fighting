@@ -40,7 +40,7 @@ func _win_and_recover() -> void:
 		return
 	await _wait(10)
 	_key(KEY_W)
-	await _wait(42)
+	await _wait(40) # Catch the nose before the lighter wedge rides over the jack.
 	_tap(KEY_SPACE)
 	await _wait(7)
 	_key(KEY_W, false)

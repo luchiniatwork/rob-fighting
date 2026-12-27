@@ -128,14 +128,14 @@ Keep generated samples shared, playback local to the bout, and feedback independ
 
 ## Implementation plan
 
-These are proposals, not current capabilities. The [roadmap](../ROADMAP.md) tracks tasks and exit checks.
+The [roadmap](../ROADMAP.md) distinguishes integrated features from proposals and tracks exit checks.
 Start with the physical robot: the workshop, damage effects, AI and career all need to agree on what a part does.
 
 ### 7 — Make the simulated robot match the build
 
-1. **Reproduce the invisible corner.** The visible base plate is gone, but `robot/fighter.gd` still creates
-   a full rectangular collider and four fixed tire supports. Drive a sparse build past a narrow obstacle.
-   Repeat with the corner filled. Capture contact points, trajectories and the visible footprint.
+1. **Check for invisible corners.** Drive a sparse build past a narrow obstacle. Repeat with the corner
+   filled. Compare contact points, trajectories and the visible footprint. Only legacy test fixtures
+   without layouts retain the rectangular collider and four fixed tire supports.
 2. **Build the collision shapes.** Use the same part IDs, transforms and footprints as `RobotAssembly`.
    Keep one compound `RigidBody3D`, not one joint per component. Reserve the overall bounds for framing
    and broad checks. Test rotated parts, gaps, moving tools and the underside of an overturned robot.

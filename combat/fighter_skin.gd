@@ -10,6 +10,7 @@ var _scorched: Dictionary = {}
 var _burn := Metal.paint(Color("491f19"), 0.22)
 var _fracture := Metal.paint(Color("ff8827"), 0.12, 0.65)
 var layout: RobotVisuals
+var _roller: MeshInstance3D
 var _blade: Node3D
 var _rest_angle := 0.0
 var _pivot := Vector3.ZERO
@@ -27,11 +28,16 @@ func build(body: Fighter, slot: int) -> void:
 	if body.spec.has_layout():
 		layout = RobotVisuals.build(body.spec, COLORS[slot])
 		add_child(layout)
+		body.detached.connect(_detach)
 		for part in body.spec.parts:
 			if part.function == "drive":
 				var hub: Node3D = layout.by_id[part.id].get_node("Hub")
-				hub.position.y = 0.25 - body.spec.hull_size.y * 0.5 - Fighter.CLEARANCE
+				hub.position.y = RobotHull.AXLE_Y
 				_wheels.append(hub)
+			if part.weapon == "lifter":
+				var cylinder := body.hull.roller.shape as CylinderShape3D
+				_roller = Metal.cylinder(self, cylinder.radius, cylinder.height, Vector3.ZERO, _alloy)
+				_roller.transform = body.hull.roller.transform
 			if part.weapon == "flame":
 				_jet(layout.by_id[part.id], body.condition.modules[part.id])
 			if part.weapon == "flipper":
@@ -136,8 +142,19 @@ func _jet(parent: Node3D, item: RobotCondition.Module) -> void:
 		shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+func _detach(scrap: LooseModule) -> void:
+	# Do not duplicate socket subtrees: each gets its own loose body.
+	var model := layout.by_id[scrap.part_id]
+	for child in model.get_children():
+		if child.name != &"Jet" and not layout.by_id.has(String(child.name)):
+			scrap.add_child(child.duplicate())
+	model.hide()
+
+
 func _sync_modules(delta: float) -> void:
 	var condition := _fighter.condition
+	if _roller:
+		_roller.visible = condition.ramp.intact()
 	for item in condition.modules.values():
 		var part: Dictionary = item.data
 		var node := layout.by_id[part.id]
@@ -151,8 +168,10 @@ func _sync_modules(delta: float) -> void:
 			Metal.box(node, Vector3(0.028, 0.025, 0.18), top, _fracture).rotation.y = -0.65
 		if part.parent != "":
 			node.transform = condition.modules[part.parent].pose.affine_inverse() * item.pose
-		elif part.weapon == "lifter":
+		elif part.weapon == "lifter" or item.dented:
 			node.transform = item.pose
+		if part.function == "drive":
+			node.get_node("Hub").position.y = RobotHull.RADIUS - WheelDrive.EXTENDED + item.compression_m
 		if part.weapon == "flame":
 			node.get_node("Jet").visible = item.firing
 		elif part.weapon in RobotWeapons.ROTOR_SPEED:
@@ -177,6 +196,8 @@ func _process(delta: float) -> void:
 		return
 	var elapsed := Fighter.RELOAD - _fighter.reloading
 	var stroke := minf(elapsed / Fighter.SWING, (0.55 - elapsed) / 0.4)
+	if layout:
+		stroke = _fighter.condition.ramp.stroke
 	var angle := maxf(0.0, stroke) * 1.18
 	_blade.rotation.x = _rest_angle + angle
 	_blade.position = _pivot - _pivot.rotated(Vector3.RIGHT, angle)

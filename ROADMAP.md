@@ -3,7 +3,7 @@
 Design intent: [game design](docs/DESIGN.md). Check results, fixes, and limitations: [work log](docs/WORKLOG.md).
 A checked box means the integrated game passed its check, not that someone started writing the code.
 
-**Phases 1–6 are complete.** Next: make collisions match the visible robot. Phases 7–8 are critical,
+**Phases 1–7 are complete.** Next: improve rendering, materials and visible damage. Phase 8 is critical,
 9–13 are high priority, and 14 is optional. See the [implementation plan](docs/DESIGN.md#implementation-plan)
 for the order of work, dependencies and design constraints.
 
@@ -78,11 +78,11 @@ deformation and cinematics. The proposed phases below revisit some of those limi
 
 ## 7 — Build-specific physics and destruction
 
-- [ ] Replace the rectangular collision hull with shapes for occupied parts on one compound chassis.
-- [ ] Model each installed wheel's contact, suspension, traction and loss of drive independently.
-- [ ] Detach broken components physically. Model lasting dents and bends that affect armor or clearance.
-- [ ] Drain batteries under actual load. Model weapon resistance, stalls and recovery.
-- [ ] Tune acceleration, inertia and impact response across all six weight divisions.
+- [x] Replace the rectangular collision hull with shapes for occupied parts on one compound chassis.
+- [x] Model each installed wheel's contact, suspension, traction and loss of drive independently.
+- [x] Detach broken components physically. Model lasting dents and bends that affect armor or clearance.
+- [x] Drain batteries under actual load. Model weapon resistance, stalls and recovery.
+- [x] Tune acceleration, inertia and impact response across all six weight divisions.
 
 **Exit:** Pass a narrow obstacle through an empty corner, then hit it after fitting armor there.
 Knock off a wheel, measure the handling change, stall a tool and run a pack down. Repeat across divisions

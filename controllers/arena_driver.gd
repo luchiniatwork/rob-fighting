@@ -100,7 +100,7 @@ func _drive(driver: Fighter, opponent: Fighter, delta: float) -> CombatCommand:
 				if absf(bearing) < 0.42 and offset.length() < 2.35:
 					result.trigger(item.data.group)
 			"flame":
-				if aim.z < 0 and -aim.z < RobotWeapons.REACH + 0.9 and absf(aim.x) < 0.85:
+				if aim.z < 0 and -aim.z < RobotWeapons.REACH + 0.9 and absf(aim.x) < opponent.spec.hull_size.x * 0.5 + 0.25:
 					result.trigger(item.data.group)
 			"horizontal", "vertical", "saw", "":
 				# Spin up during approach; the arm and each child can be wired separately.

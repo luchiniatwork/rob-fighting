@@ -15,6 +15,7 @@ var _supply := 0
 var _wh := 0
 var _cost := 0
 var _cap := 0.0
+var _arena_kg := 25.0
 
 
 static func check(draft: RobotBlueprint, enforce_cap: bool = true) -> Dictionary:
@@ -23,6 +24,7 @@ static func check(draft: RobotBlueprint, enforce_cap: bool = true) -> Dictionary
 
 func _inspect(draft: RobotBlueprint, enforce_cap: bool) -> Dictionary:
 	_cap = PartCatalog.CAPS_KG.get(draft.division, 0.0)
+	_arena_kg = PartCatalog.ARENA_KG.get(draft.division, 25.0)
 	if _cap == 0:
 		_fit_errors.append("Choose a recognized division.")
 	for entry in draft.parts:
@@ -149,7 +151,7 @@ func _resolve(id: String, path: Array) -> Dictionary:
 	var record := {"id": id, "definition": entry.definition, "transform": pose, "size": size,
 		"function": def.function, "armor": float(def.armor), "weapon": def.get("weapon", ""),
 		"parent": entry.parent, "socket": entry.socket, "group": entry.group,
-		"mass": def.weight * 0.025, "mass_kg": def.weight * _cap / 1000.0,
+		"mass": def.weight * (_arena_kg / 1000.0), "mass_kg": def.weight * _cap / 1000.0,
 		"power_w": def.get("watts", 0), "cost": def.cost}
 	if record.weapon == "hammer":
 		record.pivot = pose

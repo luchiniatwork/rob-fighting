@@ -187,7 +187,8 @@ func _spinner(kind: String) -> void:
 	await _wait(75)
 	_check(tool.spin == 1.0 and events.is_empty(), kind + " stores energy without phantom hits")
 	_key(KEY_W)
-	await _wait(40)
+	# The drum throttles back under pitch; sample its first launch two ticks later.
+	await _wait(42 if kind == "vertical" else 40)
 	_key(KEY_SPACE, false)
 	_key(KEY_W, false)
 	var velocity := bout.fighters[1].linear_velocity
@@ -236,7 +237,8 @@ func _verdicts() -> void:
 
 func _simultaneous() -> void:
 	var spec := _build("horizontal")
-	await _arena(spec, spec, 2.24, false)
+	# Start outside both solid hubs, inside the crossing teeth.
+	await _arena(spec, spec, 2.40, false)
 	_tap(KEY_V)
 	bout.controls.assign([3, 7], true)
 	bout.get_node("HUD").legend(bout.controls.pads, true)
@@ -253,7 +255,8 @@ func _simultaneous() -> void:
 
 
 func _fast_crossing() -> void:
-	await _arena(_build("saw"), _build("wedge"), 2.29)
+	# Cross the tooth path outside the solid saw cores; CCD must not stop the pass.
+	await _arena(_build("saw"), _build("wedge"), 2.45)
 	var target := bout.fighters[1]
 	target.position.z = -1.65
 	_key(KEY_SPACE)

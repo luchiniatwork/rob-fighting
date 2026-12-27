@@ -19,6 +19,7 @@ static func advance(body: Fighter, delta: float) -> void:
 		var part := item.data
 		var held := body.command.held(part.group)
 		var power := condition.power * item.integrity()
+		item.load = 0.0
 		item.previous_pose = item.pose
 		item.pose = part.transform
 		item.cooldown = maxf(0.0, item.cooldown - delta)
@@ -26,12 +27,15 @@ static func advance(body: Fighter, delta: float) -> void:
 			item.stroke = move_toward(item.stroke, 1.0 if held and power > 0 else 0.0,
 				delta * (1.65 * power if held and power > 0 else 2.0))
 			item.pose = ToolMotion.lift_pose(part, item.stroke)
+			if power > 0:
+				item.load = _stroke_load(item, held)
 			continue
 		if power <= 0.0:
 			continue
 		if part.function == "arm":
 			item.stroke = move_toward(item.stroke, float(held), delta * 3.2 * power)
 			item.pose = ToolMotion.arm_pose(part, item.stroke)
+			item.load = _stroke_load(item, held)
 			continue
 		if part.parent != "":
 			var parent := condition.modules[part.parent]
@@ -46,16 +50,44 @@ static func advance(body: Fighter, delta: float) -> void:
 			var elapsed := HAMMER_RESET - item.cooldown
 			item.stroke = clampf(minf(elapsed / HAMMER_SWING, (0.87 - elapsed) / 0.6), 0.0, 1.0)
 			item.pose = ToolMotion.hammer_pose(part.pivot, item.stroke)
+			item.load = 1.0 if item.firing else (0.45 if item.cooldown > 0 else 0.0)
 			if elapsed > HAMMER_SWING + delta:
 				item.firing = false
 		elif part.weapon == "flame":
 			_fire(item, held, delta)
+			item.load = float(item.firing)
 		elif ROTOR_SPEED.has(part.weapon):
-			var windup := 0.32 if part.weapon == "saw" else 1.12
-			var change := power / windup if held else 1.7
-			item.spin = move_toward(item.spin, sqrt(power) if held else 0.0, delta * change)
-			item.rotation_step = item.spin * ROTOR_SPEED[part.weapon] * delta
-			item.angle = fposmod(item.angle + item.rotation_step, TAU)
+			_rotor(item, held, power, delta)
+
+
+static func _stroke_load(item: RobotCondition.Module, held: bool) -> float:
+	if not item.pose.is_equal_approx(item.previous_pose):
+		return 1.0 if held else 0.4
+	return 0.22 if held else 0.0
+
+
+static func _rotor(item: RobotCondition.Module, held: bool, power: float, delta: float) -> void:
+	# A trapped disk builds opposing torque; a real bite also adds load
+	# (see _cut). Release unloads the clutch faster than waiting it out.
+	if held and item.blocked:
+		item.resistance = minf(1.0, item.resistance + delta * 1.15)
+	else:
+		item.resistance = maxf(0.0, item.resistance - delta * (0.75 if held else 3.5))
+	if item.resistance >= power:
+		item.stalled = true
+	elif item.resistance < power * 0.12:
+		item.stalled = false
+	var windup := 0.32 if item.data.weapon == "saw" else 1.12
+	if item.stalled:
+		item.spin = 0.0
+		item.load = float(held)
+	else:
+		var torque := power - item.resistance
+		var target := sqrt(power) if held else 0.0
+		item.load = (1.0 if item.spin < target else 0.25 + item.resistance * 0.75) if held else 0.0
+		item.spin = move_toward(item.spin, target, delta * (torque / windup if held else 1.7))
+	item.rotation_step = item.spin * ROTOR_SPEED[item.data.weapon] * delta
+	item.angle = fposmod(item.angle + item.rotation_step, TAU)
 
 
 static func _fire(item: RobotCondition.Module, held: bool, delta: float) -> void:
@@ -230,6 +262,7 @@ static func _cut(item: RobotCondition.Module, body: Fighter, rival: Fighter,
 	elif kind == "vertical":
 		kick = direction * 2.8 + pose.basis.y * 4.8
 		damage = 43.0
+	item.resistance = minf(1.0, item.resistance + (0.14 if kind == "saw" else 0.56))
 	if kind != "saw":
 		item.spin *= 0.43
 		item.cooldown = 0.32

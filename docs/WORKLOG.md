@@ -135,3 +135,21 @@ machine paths outside the repository. See the [roadmap](../ROADMAP.md) for accep
   imported without an existing editor cache. Startup and all **19 suites** passed via `tests/run.sh`.
 - Remaining manual checks: physical gamepads, audible sound quality, and GPU-native frame rates.
   Gameplay was tested in the Godot runtime, not a platform-specific distribution package.
+
+## Phase 7 — Build-specific physics and destruction
+
+- Reproduced a collision in an empty corner of the old rectangular hull. Replaced it with a compound
+  body built from the installed parts and wheel contacts. In all six divisions, a 7 cm post passed through
+  an empty F1 cell and struck the fitted armor on the same approach.
+- Added independent suspension, drive and grip, load-based battery drain, rotor stalls and recovery.
+  Chassis mass and diagonal inertia change when parts break off. Bent armor changes clearance.
+  Up to eight loose bodies per fighter collide with the arena, not other robots, and expire after four seconds.
+- On Godot 4.8, the headless import, startup and all 21 isolated suites passed via `tests/run.sh`.
+  The 102 chassis checks included missing wheels, class-specific handling, flips, self-righting and verdicts.
+  Updated driving and trigger timing for the new contact geometry. The 37-bout campaign won all six
+  championships, reloaded and won a new qualifier using production controls.
+- The extended `tests/power.gd -- --all-divisions` run exhausted 52 Wh under wall load in 310.67–354.40 s
+  with a 420 s test clock. Each class then lost by mobility count. At constant 781 W, measured runtime
+  was 239.700 s against a 239.693 s workshop estimate.
+- Inspected 1280×720 combat, detached parts and stall feedback using Xvfb, Mesa llvmpipe and dummy audio.
+  Inputs were simulated. No native GPU, physical controller or listening test.

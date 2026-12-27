@@ -38,16 +38,23 @@ static func preview(draft: RobotBlueprint, enforce_cap: bool = true) -> Dictiona
 	if spec.mass > 0.0:
 		spec.center_of_mass /= spec.mass
 
-	# Yaw inertia about the actual balance point (parallel axis theorem).
 	var inertia := 0.0
 	for part in spec.parts:
-		var offset: Vector3 = part.transform.origin - spec.center_of_mass
-		var size: Vector3 = part.size
-		inertia += part.mass * (offset.x * offset.x + offset.z * offset.z
-			+ (size.x * size.x + size.z * size.z) / 12.0)
+		inertia += moment(part.mass, part.size, part.transform, spec.center_of_mass).y
 	report.inertia = inertia
 	var traction := clampf(1.0 - absf(spec.center_of_mass.x) * 0.65, 0.6, 1.0)
 	spec.acceleration = clampf(traction * thrust / maxf(1.0, spec.mass), 0.0, 24.0)
 	spec.top_speed = speeds / maxi(drives, 1)
 	spec.turn_rate = clampf(0.08 * traction * thrust / maxf(inertia, 1.0), 0.0, 4.8)
 	return report
+
+
+# Principal-axis approximation in chassis coordinates. Rotate the cuboid's
+# intrinsic moments into this frame, then apply the parallel-axis theorem.
+static func moment(mass: float, size: Vector3, pose: Transform3D, center: Vector3) -> Vector3:
+	var distance := pose.origin - center
+	var squared := size * size / 12.0
+	var frame := pose.basis
+	var spread := distance * distance + frame.x * frame.x * squared.x \
+		+ frame.y * frame.y * squared.y + frame.z * frame.z * squared.z
+	return mass * Vector3(spread.y + spread.z, spread.x + spread.z, spread.x + spread.y)

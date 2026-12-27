@@ -8,6 +8,12 @@ const CAPS_KG := {
 	"antweight": 0.15, "beetleweight": 1.5, "featherweight": 13.6,
 	"lightweight": 30.0, "middleweight": 55.0, "heavyweight": 110.0,
 }
+# Effective kg at a full build in the shared 20 x 14 m arena. Compress
+# the 733:1 real mass range; don't change part costs, real kg or power.
+const ARENA_KG := {
+	"antweight": 22.0, "beetleweight": 23.0, "featherweight": 24.0,
+	"lightweight": 25.0, "middleweight": 26.5, "heavyweight": 28.5,
+}
 const GRID := Vector2i(6, 7)
 const CELL := 0.27
 const DECK_Y := -0.19

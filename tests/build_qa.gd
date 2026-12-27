@@ -332,8 +332,10 @@ func _crossing(kind: String) -> void:
 	_tap(KEY_TAB)
 	var victim := bout.fighters[1]
 	var tool := bout.fighters[0].condition.modules[id]
-	bout.fighters[0].position.x = -1.02
-	victim.position.x = 1.02
+	# Only clip the drum's exposed teeth, not its new solid hub.
+	var spacing := 1.0525 if kind == "vertical" else 1.02
+	bout.fighters[0].position.x = -spacing
+	victim.position.x = spacing
 	victim.rotation.y = -PI / 2
 	victim.position.z = -1.75
 	_key(KEY_E)

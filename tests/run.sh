@@ -22,7 +22,7 @@ run() {
 
 run --editor --quit
 run --quit-after 10
-for suite in combat combat_qa workshop_rules workshop_flow practice damage actuators build_qa free_library free_arena free_flow pit_school \
+for suite in chassis power combat combat_qa workshop_rules workshop_flow practice damage actuators build_qa free_library free_arena free_flow pit_school \
     career season_rules economy benchmark career_flow career_campaign release_qa; do
     printf '%s: ' "$suite"
     export XDG_DATA_HOME="$scratch/data/$suite"

@@ -1,7 +1,8 @@
 class_name Fighter
 extends RigidBody3D
-## One simulated body. The deck, tyre shapes and low tool profile all collide.
+## One compound rigid body. Layouts have no deck collider.
 ## Units: arena metres, kg, seconds, radians. The weapon impulse is in N·s.
+signal detached(scrap: LooseModule)
 const TRACK_LAYER := 1
 const BOT_LAYER := 4
 const CLEARANCE := 0.085
@@ -17,7 +18,9 @@ var _contact_sum := Vector3.ZERO
 var _contact_count := 0
 var _ram_cooldown := 0.0
 var _ramp_shape: CollisionShape3D
-var _ramp_index := -1
+var hull: RobotHull
+var debris: Array[LooseModule] = []
+var running_gear: WheelDrive
 var _ramp_contact := false
 var _lift_point := Vector3.ZERO
 var _flip: CombatImpact
@@ -52,26 +55,14 @@ func assemble(build: RobotSpec) -> void:
 	angular_damp = 0.22
 
 	var half := spec.hull_size * 0.5
-	var deck := BoxShape3D.new()
-	deck.size = spec.hull_size
-	_shape(deck, Vector3.ZERO)
-	tyre_radius = half.y + 0.015
-	var wheel := CylinderShape3D.new()
-	wheel.height = 0.21
-	wheel.radius = tyre_radius
-	# The grid's drive cassettes sit inside the footprint. Two support
-	# contacts per side keep the low chassis stable over the floor.
-	var track := half.x - 0.135 if spec.has_layout() else half.x + 0.065
-	for x in [-1, 1]:
-		for z in [-1, 1]:
-			var axle := Vector3(x * track, tyre_radius - half.y - CLEARANCE, z * half.z * 0.65)
-			axles.append(axle)
-			_tyres.append(_shape(wheel, axle, PI * 0.5))
-
 	_hinge = Vector3(0.0, -half.y - 0.04, -half.z)
 	var heel := half.y * (1.55 if spec.weapon == &"wedge" else 0.65)
 	var blade_width := spec.hull_size.x
 	if spec.has_layout():
+		running_gear = WheelDrive.new(condition)
+		hull = RobotHull.new(self)
+		condition.geometry_changed.connect(_sync_damage)
+		tyre_radius = RobotHull.RADIUS
 		nose_length = half.z
 		var ramp: Dictionary = {}
 		for part in spec.parts:
@@ -88,9 +79,33 @@ func assemble(build: RobotSpec) -> void:
 		_hinge = ramp.transform.origin + Vector3(0, -ramp.size.y, ramp.size.z) * 0.5
 		_blade_length = ramp.size.z
 		blade_width = ramp.size.x
-		heel = ramp.size.y
+		_ramp_shape = hull.ramp
 	else:
 		nose_length = half.z + EXTENSION
+		_legacy_shapes(half, blade_width, heel)
+	var sweep := BoxShape3D.new()
+	sweep.size = Vector3(blade_width, 0.65, _blade_length + 0.22)
+	_strike.shape = sweep
+	_strike.collision_mask = BOT_LAYER
+	_strike.exclude = [get_rid()]
+
+
+# Only old, explicitly non-layout RobotSpec fixtures have a rectangular body.
+func _legacy_shapes(half: Vector3, blade_width: float, heel: float) -> void:
+	var deck := BoxShape3D.new()
+	deck.size = spec.hull_size
+	_shape(deck, Vector3.ZERO)
+	tyre_radius = half.y + 0.015
+	var wheel := CylinderShape3D.new()
+	wheel.height = 0.21
+	wheel.radius = tyre_radius
+	var track := half.x + 0.065
+	for x in [-1, 1]:
+		for z in [-1, 1]:
+			var axle := Vector3(x * track, tyre_radius - half.y - CLEARANCE, z * half.z * 0.65)
+			axles.append(axle)
+			_tyres.append(_shape(wheel, axle, PI * 0.5))
+
 	var blade := ConvexPolygonShape3D.new()
 	for x in [-1, 1]:
 		var width: float = blade_width * 0.5 * x
@@ -99,13 +114,8 @@ func assemble(build: RobotSpec) -> void:
 		tool_profile.append(Vector3(width, 0.0, -_blade_length))
 	blade.points = tool_profile
 	blade.margin = 0.01
-	_ramp_index = _shape(blade, hinge())
+	_shape(blade, hinge())
 	_ramp_shape = get_child(-1)
-	var sweep := BoxShape3D.new()
-	sweep.size = Vector3(blade_width, 0.65, _blade_length + 0.22)
-	_strike.shape = sweep
-	_strike.collision_mask = BOT_LAYER
-	_strike.exclude = [get_rid()]
 
 
 func hinge() -> Vector3:
@@ -128,23 +138,35 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	_contact_count = 0
 	_ramp_contact = false
 	_contact_sum = Vector3.ZERO
+	for tool in condition.tools:
+		tool.blocked = false
 	for i in state.get_contact_count():
 		var surface := state.get_contact_collider_object(i) as CollisionObject3D
+		var shape_index := state.get_contact_local_shape(i)
+		var shape := shape_owner_get_owner(shape_find_owner(shape_index)) as CollisionShape3D
+		if shape.has_meta("rotor"):
+			condition.modules[String(shape.get_meta("part_id"))].blocked = true
 		if surface is Fighter:
 			_contact_sum += state.get_contact_local_position(i)
 			_contact_count += 1
-			if state.get_contact_local_shape(i) == _ramp_index:
+			if shape == _ramp_shape:
 				_ramp_contact = true
 				_lift_point = state.get_contact_local_position(i)
 		if surface == null or (surface.collision_layer & TRACK_LAYER) == 0:
 			continue
 		_on_floor = true
-		var axle := _tyres.find(state.get_contact_local_shape(i))
-		# Disabled cassettes remain passive skid supports, never drive contacts.
+		if hull:
+			continue
+		var axle := _tyres.find(shape_index)
 		if axle != -1 and condition.drive[axle / 2] > 0.0:
 			wheels += 1
 			contact += axles[axle]
 
+	if running_gear:
+		var grounded := running_gear.step(self, state)
+		_on_floor = _on_floor or grounded
+		mobile = grounded and condition.can_drive() and spec.acceleration > 0.0
+		return
 	# Sliding on the lid or being carried by a rival isn't controlled mobility.
 	# Conversely, neither idling nor deliberately pushing a wall is a failure.
 	mobile = wheels > 0 and state.transform.basis.y.y > 0.58 and spec.acceleration > 0.0 and condition.can_drive()
@@ -200,11 +222,19 @@ func advance_tool(delta: float) -> void:
 	var ramp := condition.ramp
 	var previous := ramp.stroke if ramp else 0.0
 	RobotWeapons.advance(self, delta)
+	_advance_ramp(ramp, previous, delta)
+	if hull:
+		hull.update_tools()
+		condition.consume(delta)
+		if not condition.can_drive():
+			mobile = false
+
+
+func _advance_ramp(ramp: RobotCondition.Module, previous: float, delta: float) -> void:
 	if ramp and ramp.data.weapon == "lifter":
 		if ramp.intact():
 			# Unlike the flipper's impulse, this is a slow, load-bearing wedge.
 			# The same rotating convex hull scoops, carries and sets down.
-			_ramp_shape.rotation.x = ToolMotion.LIFT_ANGLE * ramp.stroke
 			# Count one real catch per rise for attack and equipment targets.
 			# All lift comes from the shape above, not a damage impulse.
 			if ramp.stroke == 0.0:
@@ -214,7 +244,13 @@ func advance_tool(delta: float) -> void:
 				ramp.hits += 1
 				_spent = true
 		return
-	if spec.weapon != &"flipper" or (ramp and not ramp.intact()) or condition.power <= 0.0:
+	if spec.weapon != &"flipper" or (ramp and not ramp.intact()):
+		return
+	if condition.power <= 0.0:
+		# A dead valve cannot keep a spent blade suspended or intangible.
+		_ramp_shape.disabled = false
+		if ramp:
+			ramp.stroke = 0.0
 		return
 	var strength := flipper_strength()
 	var group: int = ramp.data.group if ramp else 1
@@ -230,6 +266,11 @@ func advance_tool(delta: float) -> void:
 		if _spent:
 			# The lid is on the floor: lever the nose off it instead.
 			apply_impulse(Vector3.UP * mass * 3.7 * sqrt(strength), -global_basis.z * spec.hull_size.z * 0.41)
+	if ramp:
+		var elapsed := RELOAD - reloading
+		ramp.stroke = clampf(minf(elapsed / SWING, (0.55 - elapsed) / 0.4), 0.0, 1.0)
+		ramp.pose = ToolMotion.lift_pose(ramp.data, ramp.stroke, 1.18)
+		ramp.load = 1.0 if reloading > 0.0 else 0.0
 	if _spent or reloading < RELOAD - SWING:
 		return
 
@@ -294,8 +335,21 @@ func receive(hit: CombatImpact) -> Dictionary:
 		apply_impulse(hit.impulse, offset.limit_length(1.25))
 	var result := condition.strike(to_local(hit.point), global_basis.inverse() * hit.incoming,
 		hit.damage, hit.kind)
-	if condition.ramp and not condition.ramp.intact():
-		_ramp_shape.set_deferred("disabled", true)
 	if not condition.can_drive():
 		mobile = false
 	return result
+
+
+func _sync_damage() -> void:
+	hull.damage(self)
+	_ramp_shape = hull.ramp
+	if not condition.can_drive():
+		mobile = false
+
+
+func add_scrap(scrap: LooseModule) -> void:
+	if debris.size() >= LooseModule.LIMIT:
+		debris.front().free()
+	debris.append(scrap)
+	scrap.tree_exiting.connect(debris.erase.bind(scrap))
+	detached.emit(scrap)
