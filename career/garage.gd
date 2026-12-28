@@ -67,9 +67,9 @@ static func quote(division: String, team: Dictionary, staff := "") -> Dictionary
 			service += repair_cost(stock[best], staff)
 			blocked = blocked or stock[best].hp < MIN_HP
 	if error.is_empty() and not missing.is_empty():
-		error = "Buy %d missing parts in Supply ($%d)." % [missing.size(), parts_cost]
+		error = L10n.t("Buy %d missing parts in Supply ($%d).") % [missing.size(), parts_cost]
 	if error.is_empty() and blocked:
-		error = "Repair parts below %d%% in Service." % MIN_HP
+		error = L10n.t("Repair parts below %d%% in Service.") % MIN_HP
 	return {"error": error, "serials": serials, "missing": missing, "worn": worn,
 		"parts_cost": parts_cost, "service": service}
 

@@ -35,12 +35,12 @@ static func valid(dev: Variant) -> bool:
 
 static func obstacle(dev: Dictionary, id: String) -> String:
 	if id not in PROJECTS:
-		return "Unknown project"
+		return L10n.t("Unknown project")
 	if dev.staff == id or id in dev.projects:
-		return "Active"
+		return L10n.t("Active")
 	var project: Dictionary = PROJECTS[id]
 	if project.has("requires") and project.requires not in dev.projects:
-		return "Build bay first" if project.requires == "bench" else "Need tooling"
+		return L10n.t("Build bay first") if project.requires == "bench" else L10n.t("Need tooling")
 	return ""
 
 

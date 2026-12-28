@@ -22,7 +22,7 @@ func _ready() -> void:
 	workshop.trial_requested.connect(_test.bind(true))
 	workshop.exit_requested.connect(_leave)
 	if get_tree().current_scene == self:
-		workshop.ui.back.text = "Quit"
+		workshop.ui.back.text = L10n.t("Quit")
 
 
 func _start_ambience() -> void:

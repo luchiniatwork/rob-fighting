@@ -28,18 +28,18 @@ func _inspect(draft: RobotBlueprint, enforce_cap: bool) -> Dictionary:
 	_cap = PartCatalog.CAPS_KG.get(draft.division, 0.0)
 	_arena_kg = PartCatalog.ARENA_KG.get(draft.division, 25.0)
 	if _cap == 0:
-		_fit_errors.append("Choose a recognized division.")
+		_fit_errors.append(L10n.t("Choose a recognized division."))
 	var configured := draft.valid_options()
 	if configured:
 		_outline = draft.outline
 	else:
-		_fit_errors.append("Check chassis, gearing, tyres and paint.")
+		_fit_errors.append(L10n.t("Check chassis, gearing, tyres and paint."))
 	for entry in draft.parts:
 		if entry.id == "" or _entries.has(entry.id):
-			_fit_errors.append("Duplicate or empty part ID: %s." % entry.id)
+			_fit_errors.append(L10n.t("Duplicate or empty part ID: %s.") % entry.id)
 			continue
 		if not PartCatalog.PARTS.has(entry.definition):
-			_fit_errors.append("Unknown part: %s." % entry.definition)
+			_fit_errors.append(L10n.t("Unknown part: %s.") % entry.definition)
 			continue
 		_entries[entry.id] = entry
 		var def: Dictionary = PartCatalog.PARTS[entry.definition]
@@ -54,7 +54,7 @@ func _inspect(draft: RobotBlueprint, enforce_cap: bool) -> Dictionary:
 		_wh += def.get("wh", 0)
 		_cost += def.cost
 		if entry.group not in [1, 2] or entry.turns not in [0, 1, 2, 3]:
-			_fit_errors.append("%s: invalid trigger or rotation." % def.label)
+			_fit_errors.append(L10n.t("%s: invalid trigger or rotation.") % L10n.t(def.label))
 	for entry in _entries.values():
 		var def: Dictionary = PartCatalog.PARTS[entry.definition]
 		if entry.parent == "":
@@ -69,11 +69,11 @@ func _inspect(draft: RobotBlueprint, enforce_cap: bool) -> Dictionary:
 	_check_connected()
 	_check_systems()
 	if enforce_cap and _weight > 1000:
-		_fit_errors.append("Overweight by %s. Remove mass or use lighter parts." % PartCatalog.weight_text((_weight - 1000) * _cap / 1000.0))
+		_fit_errors.append(L10n.t("Overweight by %s. Remove mass or use lighter parts.") % PartCatalog.weight_text((_weight - 1000) * _cap / 1000.0))
 	if _supply == 0:
-		_required.append("Fit a power pack.")
+		_required.append(L10n.t("Fit a power pack."))
 	elif _draw > _supply:
-		_fit_errors.append("Power shortfall: %d W. Fit another pack." % (_draw - _supply))
+		_fit_errors.append(L10n.t("Power shortfall: %d W. Fit another pack.") % (_draw - _supply))
 	var errors := _fit_errors.duplicate()
 	errors.append_array(_required)
 	return {"graph_ok": graph_ok, "errors": errors, "fit_errors": _fit_errors, "records": _resolved.values(),
@@ -84,42 +84,42 @@ func _inspect(draft: RobotBlueprint, enforce_cap: bool) -> Dictionary:
 
 func _check_root(entry: Dictionary, def: Dictionary) -> void:
 	if def.has("plug") or entry.socket != "":
-		_fit_errors.append("%s needs a compatible socket, not a grid cell." % def.label)
+		_fit_errors.append(L10n.t("%s needs a compatible socket, not a grid cell.") % L10n.t(def.label))
 		return
 	var size := PartCatalog.footprint(entry.definition, entry.turns)
 	var end := Vector2i(entry.x, entry.y) + size
 	if entry.x < 0 or entry.y < 0 or end.x > PartCatalog.GRID.x or end.y > PartCatalog.GRID.y:
-		_fit_errors.append("%s extends beyond the deck." % def.label)
+		_fit_errors.append(L10n.t("%s extends beyond the deck.") % L10n.t(def.label))
 		return
 	for x in range(entry.x, end.x):
 		for y in range(entry.y, end.y):
 			var cell := Vector2i(x, y)
 			if not PartCatalog.allowed(_outline, cell):
-				_fit_errors.append("%s extends outside the %s outline." % [def.label, _outline])
+				_fit_errors.append(L10n.t("%s extends outside the %s outline.") % [L10n.t(def.label), L10n.t(_outline)])
 				return
 			if _cells.has(cell):
 				var address := "%s%d" % [String.chr(65 + x), y + 1]
-				_fit_errors.append("%s overlaps %s at %s." % [def.label, _label(_cells[cell]), address])
+				_fit_errors.append(L10n.t("%s overlaps %s at %s.") % [L10n.t(def.label), _label(_cells[cell]), address])
 				return
 			_cells[cell] = entry.id
 	if def.get("front", false) and (entry.turns != 0 or entry.y != 0):
-		_fit_errors.append("%s needs front clearance. Face forward on row 1." % def.label)
+		_fit_errors.append(L10n.t("%s needs front clearance. Face forward on row 1.") % L10n.t(def.label))
 	if def.function == "drive" and (entry.turns % 2 != 0 or (entry.x != 0 and end.x != PartCatalog.GRID.x)):
-		_fit_errors.append("%s must run along the left or right edge." % def.label)
+		_fit_errors.append(L10n.t("%s must run along the left or right edge.") % L10n.t(def.label))
 
 
 func _check_socket(entry: Dictionary, def: Dictionary) -> void:
 	if not _entries.has(entry.parent):
-		_fit_errors.append("%s is disconnected: missing parent." % def.label)
+		_fit_errors.append(L10n.t("%s is disconnected: missing parent.") % L10n.t(def.label))
 		return
 	if entry.turns != 0 or entry.x != 0 or entry.y != 0:
-		_fit_errors.append("%s must follow its socket. Rotate the base instead." % def.label)
+		_fit_errors.append(L10n.t("%s must follow its socket. Rotate the base instead.") % L10n.t(def.label))
 	var socket := _socket(entry)
 	if socket.is_empty() or def.get("plug", "") not in socket.accepts:
-		_fit_errors.append("%s is incompatible with %s / %s." % [def.label, _label(entry.parent), entry.socket])
+		_fit_errors.append(L10n.t("%s is incompatible with %s / %s.") % [L10n.t(def.label), _label(entry.parent), L10n.t(entry.socket)])
 	var key := [entry.parent, entry.socket]
 	if _sockets.has(key):
-		_fit_errors.append("%s / %s is occupied." % [_label(entry.parent), entry.socket])
+		_fit_errors.append(L10n.t("%s / %s is occupied.") % [_label(entry.parent), L10n.t(entry.socket)])
 	_sockets[key] = entry.id
 
 
@@ -129,7 +129,7 @@ func _socket(entry: Dictionary) -> Dictionary:
 
 
 func _label(id: String) -> String:
-	return PartCatalog.PARTS[_entries[id].definition].label
+	return L10n.t(PartCatalog.PARTS[_entries[id].definition].label)
 
 
 # Resolve parents first, irrespective of file order. Every result is hull-local.
@@ -137,7 +137,7 @@ func _resolve(id: String, path: Array) -> Dictionary:
 	if _resolved.has(id):
 		return _resolved[id]
 	if id in path:
-		_fit_errors.append("Attachment cycle at %s." % _label(id))
+		_fit_errors.append(L10n.t("Attachment cycle at %s.") % _label(id))
 		return {}
 	var entry: Dictionary = _entries[id]
 	var def: Dictionary = PartCatalog.PARTS[entry.definition]
@@ -199,7 +199,7 @@ func _check_connected() -> void:
 				pending.append(cell + step)
 	for cell in _cells:
 		if not reached.has(cell):
-			_fit_errors.append("%s is disconnected. Join parts edge to edge." % _label(_cells[cell]))
+			_fit_errors.append(L10n.t("%s is disconnected. Join parts edge to edge.") % _label(_cells[cell]))
 			return
 
 
@@ -218,13 +218,13 @@ func _check_systems() -> void:
 					right = true
 			"weapon": armed = true
 	if cores == 0:
-		_required.append("Fit a control core.")
+		_required.append(L10n.t("Fit a control core."))
 	elif cores > 1:
-		_fit_errors.append("Only one control core is allowed.")
+		_fit_errors.append(L10n.t("Only one control core is allowed."))
 	if not left or not right:
-		_required.append("Fit drive on both outer edges.")
+		_required.append(L10n.t("Fit drive on both outer edges."))
 	if not armed:
-		_required.append("Fit a weapon or wedge.")
+		_required.append(L10n.t("Fit a weapon or wedge."))
 
 
 func _bounds(record: Dictionary) -> AABB:
@@ -237,7 +237,7 @@ func _check_clearance() -> void:
 		if record.has("link"):
 			var axis: Vector3 = -record.pivot.basis.z
 			if axis.dot(record.pivot.origin) < absf(axis.dot(PartCatalog.HULL)) * 0.5:
-				_fit_errors.append("%s needs an outward-facing arm base on an edge." % _label(record.id))
+				_fit_errors.append(L10n.t("%s needs an outward-facing arm base on an edge.") % _label(record.id))
 			travel[record.id] = JawMotion.sweep(record)
 			continue
 		if record.parent == "":
@@ -248,7 +248,7 @@ func _check_clearance() -> void:
 			# the outer row, including for side and rear-facing installations.
 			var axis: Vector3 = -record.pivot.basis.z
 			if axis.dot(record.pivot.origin) < absf(axis.dot(PartCatalog.HULL)) * 0.5:
-				_fit_errors.append("Hammer needs an outward-facing arm base on an edge.")
+				_fit_errors.append(L10n.t("Hammer needs an outward-facing arm base on an edge."))
 			var head := AABB(-record.size * 0.5, record.size)
 			sweep = sweep.expand(record.pivot.origin)
 			for step in range(1, 9):
@@ -257,7 +257,7 @@ func _check_clearance() -> void:
 			var direction: Vector3 = -record.transform.basis.z
 			var edge := absf(direction.dot(PartCatalog.HULL)) / 2.0
 			if direction.dot(record.transform.origin) + record.size.z / 2.0 < edge - 0.001:
-				_fit_errors.append("%s cannot reach past the deck. Move the base toward an edge." % _label(record.id))
+				_fit_errors.append(L10n.t("%s cannot reach past the deck. Move the base toward an edge.") % _label(record.id))
 		# A fork moves every payload, including a nozzle. Check each payload
 		# in the arm's frame, not against a fixed vertical allowance.
 		var parent: Dictionary = _resolved[record.parent]
@@ -287,7 +287,7 @@ func _check_clearance() -> void:
 				for stroke in [0.25, 0.5, 0.75, 1.0]:
 					occupied = occupied.merge(ToolMotion.lift_pose(other, stroke) * AABB(-other.size * 0.5, other.size))
 			if sweep.intersects(occupied):
-				_fit_errors.append("No clearance: %s would strike %s." % [_label(record.id), _label(other.id)])
+				_fit_errors.append(L10n.t("No clearance: %s would strike %s.") % [_label(record.id), _label(other.id)])
 				break
 
 	# Compare arbitrary simultaneous phases, including the beams between
@@ -300,7 +300,7 @@ func _check_clearance() -> void:
 				continue
 			var occupied: Array = travel.get(other.id, [_root_travel(other)])
 			if _intersects(travel[record.id], occupied):
-				_fit_errors.append("No clearance: %s would strike %s." % [_label(record.id), _label(other.id)])
+				_fit_errors.append(L10n.t("No clearance: %s would strike %s.") % [_label(record.id), _label(other.id)])
 				break
 
 

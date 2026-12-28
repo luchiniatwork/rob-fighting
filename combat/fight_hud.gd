@@ -113,7 +113,7 @@ func _result_card(screen: Control) -> void:
 	card.offset_top = -250
 	card.offset_bottom = 250
 	_panel(card, HOT, 0, 4)
-	_line(card, 12, 24, 16, HOT).text = "B O U T    /    R E S U L T"
+	_line(card, 12, 24, 16, HOT).text = L10n.t("B O U T    /    R E S U L T")
 	_headline = _line(card, 34, 42, 30, Color.WHITE)
 	_details = _line(card, 78, 110, 18, MUTED)
 	_panel(card, Color("223345"), 196, 250)
@@ -167,7 +167,7 @@ func begin(specs: Array[RobotSpec], local: bool, count_s := CombatMatch.COUNT) -
 	rival_cue("")
 	_until.fill(0.0)
 	_headline.add_theme_color_override("font_color", Color.WHITE)
-	_mode.text = "LOCAL  VS" if local else "PLAYER  VS  AI"
+	_mode.text = L10n.t("LOCAL  VS") if local else L10n.t("PLAYER  VS  AI")
 	for slot in 2:
 		_tags[slot].text = _tag(slot)
 		_title[slot].text = "%s   /   %s" % [_tag(slot), specs[slot].display_name.to_upper()]
@@ -193,21 +193,21 @@ func show_trial(trial: DriveTrial) -> void:
 			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			label.add_theme_color_override("font_color", [MUTED, HOT, TEAM[0], Color.WHITE][i / 7])
 			_readings.append(label)
-		var titles := ["ROAD TEST", "Launch m/s²", "Turn rad/s", "Thrust N", "Draw W", "Stall %", "Runtime s"]
+		var titles := [L10n.t("ROAD TEST"), L10n.t("Launch m/s²"), L10n.t("Turn rad/s"), L10n.t("Thrust N"), L10n.t("Draw W"), L10n.t("Stall %"), L10n.t("Runtime s")]
 		for i in titles.size():
 			_readings[i].text = titles[i]
-	_mode.text = "ROAD TEST"
+	_mode.text = L10n.t("ROAD TEST")
 	_timer.text = "%d:%02d" % [int(trial.elapsed) / 60, int(trial.elapsed) % 60]
-	_title[1].text = "IDLE TARGET"
-	_actions.text = "Auto drive · Tools idle      ~  Projected from 2 s wall sample      R / Start  Repeat      Esc / Y  Workshop"
-	_drive.text = "Turning in place" if trial.turning else "Reverse launch   /   Holding against the wall until the pack runs out"
+	_title[1].text = L10n.t("IDLE TARGET")
+	_actions.text = L10n.t("Auto drive · Tools idle      ~  Projected from 2 s wall sample      %s  Repeat      %s  Workshop") % [Bindings.hint("restart"), Bindings.hint("leave")]
+	_drive.text = L10n.t("Turning in place") if trial.turning else L10n.t("Reverse launch   /   Holding against the wall until the pack runs out")
 	if trial.done:
-		_drive.text = "Pack empty   /   %.2f Wh used   ·   %.1f W run mean   ·   Table shows the 2 s wall sample" % [trial.measured.energy_wh, trial.measured.mean_w]
+		_drive.text = L10n.t("Pack empty   /   %.2f Wh used   ·   %.1f W run mean   ·   Table shows the 2 s wall sample") % [trial.measured.energy_wh, trial.measured.mean_w]
 	var rows := [trial.predicted, trial.measured, trial.previous]
 	for row in 3:
 		var values: Dictionary = rows[row]
 		var base := (row + 1) * 7
-		_readings[base].text = ["Predicted", "Measured", "Previous"][row]
+		_readings[base].text = [L10n.t("Predicted"), L10n.t("Measured"), L10n.t("Previous")][row]
 		var fields := ["accel", "turn", "force", "watts", "stall_pct", "runtime"]
 		for i in fields.size():
 			var field: String = fields[i]
@@ -220,43 +220,47 @@ func show_trial(trial: DriveTrial) -> void:
 
 
 func objective(rule: CombatMatch.Objective, bank: Array[float]) -> void:
-	_mode.text = "FIRST BLOOD" if rule == CombatMatch.Objective.FIRST_DAMAGE else \
-		"KING   %.1f  :  %.1f  /  5s" % [bank[0], bank[1]]
+	_mode.text = L10n.t("FIRST BLOOD") if rule == CombatMatch.Objective.FIRST_DAMAGE else \
+		L10n.t("KING   %.1f  :  %.1f  /  5s") % [bank[0], bank[1]]
 
 
 func lesson_result(complete: bool) -> void:
-	_headline.text = "DRILL COMPLETE" if complete else "DRILL ENDED   /   TRY AGAIN"
-	_result_actions.text = "R / Start   Reset      ·      ESC / Y   Pit school"
+	_headline.text = L10n.t("DRILL COMPLETE") if complete else L10n.t("DRILL ENDED   /   TRY AGAIN")
+	_result_actions.text = L10n.t("%s   Reset      ·      %s   Pit school") % [Bindings.hint("restart"), Bindings.hint("leave")]
 
 
 func lesson_mode() -> void:
-	_mode.text = "PIT SCHOOL"
-	_tags[1].text = "TARGET"
-	_title[1].text = "TARGET   /   SLIPSTREAM"
+	_mode.text = L10n.t("PIT SCHOOL")
+	_tags[1].text = L10n.t("TARGET")
+	_title[1].text = L10n.t("TARGET   /   SLIPSTREAM")
 
 
 func legend(pads: Array[int], steady: bool, managed_round := false, recorded := false) -> void:
 	var connected := pads.count(-1) < pads.size()
-	var instructions := "P1   WASD  Drive    SPACE / E  Tools    F  Brake"
-	if _local:
-		instructions += "     ·     P2   Arrows    ENTER / K  Tools    M  Brake"
-	if connected:
-		var assignment := "P1 + P2" if pads[0] >= 0 and pads[1] >= 0 else ("P1" if pads[0] >= 0 else "P2")
-		instructions += "     ·     %s pad: stick · A/X · B brake" % assignment
-	_drive.text = instructions
+	var lanes := PackedStringArray()
+	for slot in (2 if _local else 1):
+		var prefix := "p%d_" % (slot + 1)
+		var device := -1 if pads[slot] >= 0 else 0
+		var movement := Bindings.drive(slot)
+		if device == -1:
+			movement += L10n.t(" / stick")
+		lanes.append(L10n.t("P%d  %s  Drive   %s + %s  Tools   %s  Brake") % [slot + 1, movement,
+			Bindings.hint(prefix + "primary", device), Bindings.hint(prefix + "secondary", device), Bindings.hint(prefix + "brake", device)])
+	_drive.text = "     ·     ".join(lanes)
 	_drive.add_theme_font_size_override("font_size", 16 if connected and _local else 18)
-	var toggle := "Play vs AI" if _local else "Local versus"
-	var view := "Follow camera" if steady else "Steady view / reduce motion"
-	var playback := "P / X   Replay     H / RB   Highlights      ·      " if recorded else ""
+	var toggle := L10n.t("Play vs AI" if _local else "Local versus")
+	var view := L10n.t("Follow camera" if steady else "Steady view / reduce motion")
+	var playback := L10n.t("%s Replay   %s Highlights    ·    ") % [Bindings.hint("replay"), Bindings.hint("highlight")] if recorded else ""
+	var leave := Bindings.hint("leave")
+	var camera := Bindings.hint("camera")
 	if managed_round:
-		_actions.text = "V   %s            ESC / Y   Leave bout" % view
-		_result_actions.text = playback + "ESC / Y   Continue"
+		_actions.text = L10n.t("%s   %s          %s   Pause / exit") % [camera, view, leave]
+		_result_actions.text = playback + L10n.t("%s   Continue") % leave
 		return
-	_result_actions.text = playback + "R / Start   Rematch     TAB / Back   Mode     ESC / Y   Exit"
-	if connected:
-		_actions.text = "TAB / Back   %s         R / Start   Restart         V   %s         ESC / Y   Exit" % [toggle, view]
-	else:
-		_actions.text = "TAB   %s            R   Restart            V   %s            ESC   Exit" % [toggle, view]
+	var restart := Bindings.hint("restart")
+	var mode := Bindings.hint("mode")
+	_result_actions.text = playback + L10n.t("%s Rematch    %s Mode    %s Exit") % [restart, mode, leave]
+	_actions.text = L10n.t("%s   %s       %s   Restart       %s   %s       %s   Exit") % [mode, toggle, restart, camera, view, leave]
 
 
 func rival_cue(text: String) -> void:
@@ -266,23 +270,23 @@ func rival_cue(text: String) -> void:
 
 func feedback(slot: int, target: Fighter, hit: CombatImpact, result: Dictionary) -> void:
 	# A following glancing contact must not erase the break on the same tick.
-	if result.broken.is_empty() and _until[slot] > 0.5 and " LOST" in _damage_text[slot]:
+	if result.broken.is_empty() and _until[slot] > 0.5 and L10n.t(" LOST") in _damage_text[slot]:
 		return
-	var text := "Glancing" if hit.glancing else "Direct"
+	var text := L10n.t("Glancing") if hit.glancing else L10n.t("Direct")
 	if hit.kind == "flame":
-		text = "Heat"
+		text = L10n.t("Heat")
 	else:
-		text += " " + hit.kind
+		text += " " + L10n.t(hit.kind)
 	if not result.parts.is_empty():
 		var damaged: String = result.broken.back() if not result.broken.is_empty() else result.parts.front()
 		var part := target.condition.modules[damaged].data
-		text += "   /   " + PartCatalog.PARTS[part.definition].label
+		text += "   /   " + L10n.t(PartCatalog.PARTS[part.definition].label)
 		if target.condition.modules[damaged].bent:
-			text += " BENT"
+			text += L10n.t(" BENT")
 		elif target.condition.modules[damaged].dented:
-			text += " DENT"
+			text += L10n.t(" DENT")
 		if not result.broken.is_empty():
-			text = PartCatalog.PARTS[part.definition].label + " LOST"
+			text = L10n.t(PartCatalog.PARTS[part.definition].label) + L10n.t(" LOST")
 			if result.broken.size() > 1:
 				text += "  +%d" % (result.broken.size() - 1)
 	_damage_text[slot] = text
@@ -292,44 +296,44 @@ func feedback(slot: int, target: Fighter, hit: CombatImpact, result: Dictionary)
 func _status(body: Fighter) -> String:
 	var labels := PackedStringArray()
 	if not body.spec.has_layout() and body.spec.weapon == &"wedge":
-		return "WEDGE   /   Passive"
+		return L10n.t("WEDGE   /   Passive")
 	if body.spec.weapon == &"flipper":
 		var ramp := body.condition.ramp
-		var ready := "Ready"
+		var ready := L10n.t("Ready")
 		if ramp and not ramp.intact():
-			ready = "LOST"
+			ready = L10n.t("LOST")
 		elif body.condition.power <= 0.0:
-			ready = "Offline"
+			ready = L10n.t("Offline")
 		elif body.reloading > 0.0:
 			ready = "%.1f s" % (body.reloading / body.flipper_strength())
-		labels.append("%d  Flipper  %s" % [ramp.data.group if ramp else 1, ready])
+		labels.append(L10n.t("%d  Flipper  %s") % [ramp.data.group if ramp else 1, ready])
 	for item in body.condition.tools:
 		var part := item.data
 		if part.weapon == "flipper":
 			continue
 		if part.function == "arm":
-			labels.append("%d  Arm" % part.group if item.intact() else "Arm LOST")
+			labels.append(L10n.t("%d  Arm") % part.group if item.intact() else L10n.t("Arm LOST"))
 			continue
-		var state := "Passive"
+		var state := L10n.t("Passive")
 		if not item.intact():
-			state = "LOST"
+			state = L10n.t("LOST")
 		elif body.condition.power <= 0.0 and part.weapon != "wedge":
-			state = "Offline"
+			state = L10n.t("Offline")
 		elif item.stalled:
-			state = "STALL"
+			state = L10n.t("STALL")
 		elif part.has("link"):
-			state = "Grip" if item.gripping else ("%d%%" % roundi(item.stroke * 100) if item.stroke else "Hold")
+			state = L10n.t("Grip") if item.gripping else ("%d%%" % roundi(item.stroke * 100) if item.stroke else L10n.t("Hold"))
 		elif part.weapon == "hammer":
-			state = "Strike" if item.firing else ("%.1fs" % item.cooldown if item.cooldown > 0 else "Ready")
+			state = L10n.t("Strike") if item.firing else ("%.1fs" % item.cooldown if item.cooldown > 0 else L10n.t("Ready"))
 		elif part.weapon == "lifter":
-			state = "%d%% up" % roundi(item.stroke * 100.0) if item.stroke > 0 else "Hold to raise"
+			state = L10n.t("%d%% up") % roundi(item.stroke * 100.0) if item.stroke > 0 else L10n.t("Hold to raise")
 		elif part.weapon == "flame":
-			state = "%.1fs fuel" % item.fuel if item.fuel > 0 else "Empty"
+			state = L10n.t("%.1fs fuel") % item.fuel if item.fuel > 0 else L10n.t("Empty")
 			if item.cooldown > 0.0 and item.fuel > 0.0:
-				state = "Cool %.1fs" % item.cooldown
+				state = L10n.t("Cool %.1fs") % item.cooldown
 		elif part.weapon != "wedge":
 			state = "%d%%" % roundi(item.spin * 100.0)
-		var name_tag := "Wedge" if part.weapon == "wedge" else "%d  %s" % [part.group, part.weapon.capitalize()]
+		var name_tag := L10n.t("Wedge") if part.weapon == "wedge" else "%d  %s" % [part.group, L10n.t(part.weapon.capitalize())]
 		labels.append("%s %s" % [name_tag, state])
 	var distinct := PackedStringArray()
 	for label in labels:
@@ -375,67 +379,67 @@ func refresh(seconds: float, fighters: Array[Fighter], counts: Array[float]) -> 
 		_until[slot] -= get_physics_process_delta_time()
 		var status := ""
 		if not state.control:
-			status = "Control lost"
+			status = L10n.t("Control lost")
 		elif state.power <= 0.0:
-			status = "Pack empty" if state.energy_wh <= 0 and state.capacity_wh > 0 else "No power"
+			status = L10n.t("Pack empty") if state.energy_wh <= 0 and state.capacity_wh > 0 else L10n.t("No power")
 		elif not state.can_drive():
-			status = "Drive lost"
+			status = L10n.t("Drive lost")
 		elif counts[slot] >= 0.35 and body.spec.weapon == &"flipper" and (not state.ramp or state.ramp.intact()):
-			status = "Use flipper to self-right"
+			status = L10n.t("Use flipper to self-right")
 		elif counts[slot] >= 0.35:
-			status = "No traction"
+			status = L10n.t("No traction")
 		else:
 			if _until[slot] > 0.0:
 				status = _damage_text[slot]
 			elif state.tools.any(func(item: RobotCondition.Module) -> bool: return item.stalled):
-				status = "Stall: release and back away"
+				status = L10n.t("Stall: release and back away")
 			elif body.running_gear and body.running_gear.wheels.any(func(w: RobotCondition.Module) -> bool: return w.stalled):
-				status = "Drive stalled"
+				status = L10n.t("Drive stalled")
 			elif state.power < 1.0:
-				status = "Power limited to " + _output(state.power)
+				status = L10n.t("Power limited to ") + _output(state.power)
 			if state.drive.x < 0.995 or state.drive.y < 0.995:
 				if not status.is_empty():
 					status += "    /    "
-				status += "Drive L %s  R %s" % [_output(state.drive.x), _output(state.drive.y)]
-		if not state.can_drive() and _until[slot] > 0.0 and " LOST" in _damage_text[slot]:
+				status += L10n.t("Drive L %s  R %s") % [_output(state.drive.x), _output(state.drive.y)]
+		if not state.can_drive() and _until[slot] > 0.0 and L10n.t(" LOST") in _damage_text[slot]:
 			status += "   /   " + _damage_text[slot]
 		if counts[slot] >= 0.35:
-			status = "COUNT OUT   %d s    /    %s" % [ceili(_count_s - counts[slot]), status]
+			status = L10n.t("COUNT OUT   %d s    /    %s") % [ceili(_count_s - counts[slot]), status]
 		_alert[slot].text = status
 
 
 func _output(value: float) -> String:
-	return "%d%%" % maxi(1, roundi(value * 100)) if value > 0 else "OUT"
+	return "%d%%" % maxi(1, roundi(value * 100)) if value > 0 else L10n.t("OUT")
 
 
 func show_result(report: Dictionary) -> void:
 	_veil.show()
 	_damage(report)
 	if report.winner < 0:
-		_headline.text = "DOUBLE KNOCKOUT"
-		_details.text = "Both robots out on the same tick (pit or count). Draw."
+		_headline.text = L10n.t("DOUBLE KNOCKOUT")
+		_details.text = L10n.t("Both robots out on the same tick (pit or count). Draw.")
 		if report.method == "trade":
-			_headline.text = "FIRST BLOOD   /   DRAW"
-			_details.text = "Both robots dealt damage on the same tick."
+			_headline.text = L10n.t("FIRST BLOOD   /   DRAW")
+			_details.text = L10n.t("Both robots dealt damage on the same tick.")
 		return
 	var slot: int = report.winner
-	_headline.text = _title[slot].text + "   WINS"
+	_headline.text = _title[slot].text + L10n.t("   WINS")
 	_headline.add_theme_color_override("font_color", TEAM[slot])
-	_details.text = "Knockout   /   No controlled mobility for %d seconds" % _count_s
+	_details.text = L10n.t("Knockout   /   No controlled mobility for %d seconds") % _count_s
 	if report.method == "pit_ko":
-		_details.text = "Pit knockout   /   %s fell below the deck" % _tag(1 - slot)
+		_details.text = L10n.t("Pit knockout   /   %s fell below the deck") % _tag(1 - slot)
 	elif report.method == "first_damage":
-		_details.text = "First blood   /   First damage to the rival"
+		_details.text = L10n.t("First blood   /   First damage to the rival")
 	elif report.method == "king":
-		_details.text = "King   /   Five seconds in sole control of the ring"
+		_details.text = L10n.t("King   /   Five seconds in sole control of the ring")
 	elif report.method == "decision":
 		var votes := 0
 		var lines := PackedStringArray()
 		for ballot: Dictionary in report.ballots:
 			votes += int(ballot.vote == slot)
-			lines.append("%s   /   %s   ·   %s" % [ballot.judge, _tag(ballot.vote), ballot.reason])
-		var verdict := "UNANIMOUS" if votes == 3 else "SPLIT"
-		_details.text = "%s   /   Decision   %d – %d\n" % [verdict, votes, 3 - votes] + "\n".join(lines)
+			lines.append("%s   /   %s   ·   %s" % [L10n.t(ballot.judge), _tag(ballot.vote), ballot.reason])
+		var verdict := L10n.t("UNANIMOUS") if votes == 3 else L10n.t("SPLIT")
+		_details.text = L10n.t("%s   /   Decision   %d – %d\n") % [verdict, votes, 3 - votes] + "\n".join(lines)
 
 
 func _damage(report: Dictionary) -> void:
@@ -446,18 +450,18 @@ func _damage(report: Dictionary) -> void:
 			var part: Dictionary = report.damage[slot][id]
 			if part.damage <= 0.0 and not part.lost:
 				continue
-			var label: String = PartCatalog.PARTS[part.definition].label
-			var state := "%d%% hit" % ceili(100.0 * part.damage / part.armor)
-			var cause: String = part.last_hit
+			var label: String = L10n.t(PartCatalog.PARTS[part.definition].label)
+			var state := L10n.t("%d%% hit") % ceili(100.0 * part.damage / part.armor)
+			var cause: String = L10n.t(part.last_hit)
 			if part.lost:
 				lost += 1
-				state = "LOST"
+				state = L10n.t("LOST")
 				if part.disabled_by != "":
-					cause = "mount " + part.disabled_by
+					cause = L10n.t("mount ") + part.disabled_by
 			_rows[slot].append("%s   %s   /   %s · %s" % [id, label, state, cause])
-		_summary[slot].text = "%s    DAMAGE   /   %d affected    ·    %d lost" % [_tag(slot), _rows[slot].size(), lost]
+		_summary[slot].text = L10n.t("%s    DAMAGE   /   %d affected    ·    %d lost") % [_tag(slot), _rows[slot].size(), lost]
 		if _rows[slot].is_empty():
-			_rows[slot].append("No component damage")
+			_rows[slot].append(L10n.t("No component damage"))
 	_page = 0
 	page(0)
 
@@ -467,4 +471,4 @@ func page(change: int) -> void:
 	_page = posmod(_page + change, pages)
 	for slot in 2:
 		_columns[slot].text = "\n".join(_rows[slot].slice(_page * ROWS, (_page + 1) * ROWS))
-	_paging.text = "" if pages == 1 else "Left / Right   ·   Damage page %d of %d" % [_page + 1, pages]
+	_paging.text = "" if pages == 1 else L10n.t("%s  /  %s   ·   Damage page %d of %d") % [Bindings.hint("previous"), Bindings.hint("next"), _page + 1, pages]

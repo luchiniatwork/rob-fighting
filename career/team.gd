@@ -235,14 +235,14 @@ func _result(winner: int, method: String, damage: Dictionary, report: Dictionary
 	var change := 8 if winner == 0 else (-2 if winner == 1 else 1)
 	change = maxi(change, -state.rep)
 	var rival: String = state.pending.rival
-	var fixture := "%s   /   %s   vs   %s" % [division.capitalize(), event.get("name", CareerTour.STAGES[step]), CareerTour.RIVALS[rival].name]
+	var fixture := "%s   /   %s   vs   %s" % [L10n.t(division.capitalize()), L10n.t(event.get("name", CareerTour.STAGES[step])), CareerTour.RIVALS[rival].name]
 	var news: String
 	if event.is_empty():
 		news = CareerTour.advance(division, team(), winner)
 	else:
 		team().invite = {"event": state.pending.event, "rival": rival, "winner": winner}
 		CareerRivals.refit(team().rivals[rival], winner == 0, true)
-		news = "Invitation complete. Cup unchanged. %s changed setup and tactics." % CareerTour.RIVALS[rival].name
+		news = L10n.t("Invitation complete. Cup unchanged. %s changed setup and tactics.") % CareerTour.RIVALS[rival].name
 	if title:
 		change += 20
 		prize += 350
@@ -250,18 +250,18 @@ func _result(winner: int, method: String, damage: Dictionary, report: Dictionary
 		if next != "" and next not in state.teams:
 			state.teams[next] = CareerTour.new_season(next)
 			bonus = rules.grant
-			news += " %s unlocked in Hangar." % next.capitalize()
+			news += L10n.t(" %s unlocked in Hangar.") % L10n.t(next.capitalize())
 	state.bouts += 1
 	state.rep += change
 	state.cash += prize + deal.pay + bonus
-	var outcome := "Victory" if winner == 0 else ("Defeat" if winner == 1 else "Draw")
-	state.last = {"headline": outcome + "   /   " + method.replace("_", " ").to_upper(),
+	var outcome := L10n.t("Victory") if winner == 0 else (L10n.t("Defeat") if winner == 1 else L10n.t("Draw"))
+	state.last = {"headline": outcome + "   /   " + L10n.t(method.replace("_", " ").to_upper()),
 		"news": news, "contract": deal.note, "fixture": fixture, "attacks": attacks,
 		"prize": prize, "fee": deal.pay, "bonus": bonus, "rep": change, "wear": wear}
 	if title and division == CareerTour.WORLD:
 		state.last.world = true
-		state.last.headline = "WORLD CHAMPION"
-		state.last.news = "Heavyweight crown secured. Defend your title or race an earlier class from Hangar."
+		state.last.headline = L10n.t("WORLD CHAMPION")
+		state.last.news = L10n.t("Heavyweight crown secured. Defend your title or race an earlier class from Hangar.")
 	state.pending = {}
 	return _commit()
 
@@ -272,8 +272,8 @@ func exhibition(revision: int, report: Dictionary) -> bool:
 	if not idle() or revision != receipt_id() or not _valid_report(report):
 		return false
 	state.cash += LOAN_FEE
-	state.last = {"headline": "Loaner exhibition", "fixture": "Guest drive   /   Foundry",
-		"news": "Appearance paid. Team parts and standings unchanged.",
-		"contract": "Exhibitions do not use an official contract date.", "attacks": report.metrics[0].attacks,
+	state.last = {"headline": L10n.t("Loaner exhibition"), "fixture": L10n.t("Guest drive   /   Foundry"),
+		"news": L10n.t("Appearance paid. Team parts and standings unchanged."),
+		"contract": L10n.t("Exhibitions do not use an official contract date."), "attacks": report.metrics[0].attacks,
 		"prize": LOAN_FEE, "fee": 0, "bonus": 0, "rep": 0, "wear": []}
 	return _commit()

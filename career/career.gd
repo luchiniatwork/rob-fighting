@@ -38,7 +38,7 @@ func _open_slot(number: int) -> void:
 	if not club.state.is_empty() and not club.idle():
 		_failure()
 	elif club.interrupted:
-		_show("debrief", "Interrupted official entry forfeited.")
+		_show("debrief", L10n.t("Interrupted official entry forfeited."))
 	else:
 		_show("home")
 
@@ -75,7 +75,7 @@ func _input(event: InputEvent) -> void:
 	var pad := JOY_BUTTON_INVALID
 	if event is InputEventJoypadButton:
 		pad = event.button_index
-	if pad == JOY_BUTTON_A:
+	if pad != JOY_BUTTON_INVALID and event.is_action_pressed("ui_accept"):
 		var target := get_viewport().gui_get_focus_owner() as Button
 		if target and is_ancestor_of(target) and not target.disabled:
 			get_viewport().set_input_as_handled()
@@ -89,10 +89,13 @@ func _input(event: InputEvent) -> void:
 	if _retry:
 		return
 	if practice:
-		if pad != JOY_BUTTON_INVALID:
-			_bench_pad(pad)
+		if pad != JOY_BUTTON_INVALID or event is InputEventKey:
+			_bench_pad(Bindings.action(event, Bindings.WORKSHOP), pad != JOY_BUTTON_INVALID)
 		return
-	if view and (event.is_action_pressed("ui_cancel") or pad in [JOY_BUTTON_B, JOY_BUTTON_Y]):
+	# A printable shortcut must not consume part of a team name.
+	if view and view.title and view.title.has_focus() and event is InputEventKey and event.keycode != KEY_ESCAPE:
+		return
+	if view and (event.is_action_pressed("ui_cancel") or Bindings.action(event, ["return"]) == "return"):
 		get_viewport().set_input_as_handled()
 		if view.title and view.title.has_focus():
 			view.buttons.create.grab_focus()
@@ -125,7 +128,7 @@ func _action(command: String, argument: String) -> void:
 			focus = command + argument
 		"create":
 			ok = club.create(view.title.text)
-			note = "Team registered. Review sponsors for signing cash."
+			note = L10n.t("Team registered. Review sponsors for signing cash.")
 		"edit":
 			_workshop()
 			return
@@ -137,42 +140,42 @@ func _action(command: String, argument: String) -> void:
 			match command:
 				"fund":
 					ok = club.fund(argument)
-					note = CareerDevelopment.PROJECTS[argument].name
+					note = L10n.t(CareerDevelopment.PROJECTS[argument].name)
 				"make":
 					ok = club.manufacture(argument)
-					note = "Made " + PartCatalog.PARTS[argument].label
+					note = L10n.t("Made ") + PartCatalog.PARTS[argument].label
 				"upgrade":
 					ok = club.upgrade()
-					note = "Installed service seals"
+					note = L10n.t("Installed service seals")
 			note += "   /   −$%d" % (before - club.state.cash)
 			focus = command + argument
 		"sign", "performance", "counter":
 			var cash := CareerDeals.signing(club.state, argument, command != "sign")
 			ok = club.sign(argument, command == "performance", command == "counter")
-			note = "Signed %s   /   +$%d" % [CareerDeals.OFFERS[argument].name, cash]
+			note = L10n.t("Signed %s   /   +$%d") % [CareerDeals.OFFERS[argument].name, cash]
 		"buy":
 			ok = club.buy(argument)
-			note = "Purchased %s   /   −$%d" % [PartCatalog.PARTS[argument].label, CareerGarage.price(argument)]
+			note = L10n.t("Purchased %s   /   −$%d") % [PartCatalog.PARTS[argument].label, CareerGarage.price(argument)]
 			focus = command + argument
 		"kit":
 			ok = club.buy_missing()
-			note = "Parts purchased   /   −$%d" % view.invoice.parts_cost
+			note = L10n.t("Parts purchased   /   −$%d") % view.invoice.parts_cost
 		"repair":
 			var cost := CareerGarage.repair_cost(club.team().stock[int(argument)], club.state.development.staff)
 			ok = club.repair(int(argument))
-			note = "Repaired #%03d   /   −$%d" % [int(argument) + 1, cost]
+			note = L10n.t("Repaired #%03d   /   −$%d") % [int(argument) + 1, cost]
 		"repair_all":
 			ok = club.service_plan()
-			note = "Active plan serviced   /   −$%d" % view.invoice.service
+			note = L10n.t("Active plan serviced   /   −$%d") % view.invoice.service
 		"switch":
 			ok = club.switch_to(argument)
 			page = "home"
-			note = "Entered " + argument.capitalize()
+			note = L10n.t("Entered ") + L10n.t(argument.capitalize())
 		"season":
 			ok = club.next_season()
 			page = "home"
-			note = "Season opened. Win the qualifier to enter the league."
-	_show(page, note if ok else "Transaction declined. Nothing changed.", index, focus)
+			note = L10n.t("Season opened. Win the qualifier to enter the league.")
+	_show(page, note if ok else L10n.t("Transaction declined. Nothing changed."), index, focus)
 
 
 func _workshop() -> void:
@@ -197,7 +200,7 @@ func _workshop() -> void:
 	for control in [ui.save, ui.load_build, ui.slot]:
 		control.hide()
 	ui.division.disabled = true
-	ui.back.text = "‹  Save plan"
+	ui.back.text = L10n.t("‹  Save plan")
 	# Hidden library controls change the closest neighbors. Keep all three
 	# career actions on a predictable horizontal path from the LB shortcut.
 	ui.back.focus_neighbor_right = ui.back.get_path_to(ui.preset)
@@ -205,26 +208,25 @@ func _workshop() -> void:
 	ui.preset.focus_neighbor_right = ui.preset.get_path_to(ui.test)
 	ui.test.focus_neighbor_left = ui.test.get_path_to(ui.preset)
 	var help := Label.new()
-	help.text = "New build: class kits   ·   B Parts   X Remove   Y Save"
+	help.text = L10n.t("New build: kits · %s Parts · %s Remove · %s Save") % [Bindings.hint("cancel"), Bindings.hint("remove"), Bindings.hint("quick")]
 	help.add_theme_color_override("font_color", WorkshopView.MINT)
 	ui.test.get_parent().add_child(help)
 	_discard = Button.new()
-	_discard.text = "Discard unsaved plan"
-	_discard.pressed.connect(_close_editor.bind("Plan discarded. Previous design retained."))
+	_discard.text = L10n.t("Discard unsaved plan")
+	_discard.pressed.connect(_close_editor.bind(L10n.t("Plan discarded. Previous design retained.")))
 	_discard.visibility_changed.connect(func(): help.visible = not _discard.visible)
 	_discard.hide()
 	ui.test.get_parent().add_child(_discard)
 
 
-func _bench_pad(button: JoyButton) -> void:
+func _bench_pad(action: String, pad: bool) -> void:
 	var deck := practice.workshop.ui.deck
-	if button == JOY_BUTTON_Y:
+	if action == "quick" and (pad or not get_viewport().gui_get_focus_owner() is LineEdit):
 		_save_plan()
-	elif deck.has_focus():
-		# WorkshopDeck handles selection and releases focus at grid edges.
-		match button:
-			JOY_BUTTON_X: deck.picked.emit(deck.cursor, "", true)
-			JOY_BUTTON_B: practice.workshop.ui.inspect.grab_focus()
+	elif deck.has_focus() and pad:
+		match action:
+			"remove": deck.picked.emit(deck.cursor, "", true)
+			"cancel": practice.workshop.ui.inspect.grab_focus()
 			_: return
 	else:
 		return
@@ -235,10 +237,10 @@ func _save_plan() -> void:
 	if not practice or practice.bout:
 		return
 	if not club.save_plan(practice.workshop.get_blueprint()):
-		practice.workshop.ui.message.text = "Plan not saved. " + club.store.warning
+		practice.workshop.ui.message.text = L10n.t("Plan not saved. ") + club.store.warning
 		_discard.show()
 		return
-	_close_editor("Plan saved. New parts must be purchased in Supply.")
+	_close_editor(L10n.t("Plan saved. New parts must be purchased in Supply."))
 
 
 func _close_editor(message: String) -> void:
@@ -254,7 +256,7 @@ func _start_match(loan: bool, invitation := false) -> void:
 	_paid = false
 	_ticket = club.receipt_id() if loan else club.register(invitation)
 	if _ticket == 0:
-		_show("events" if invitation else "scout", "Entry rejected. Check hardware and save status.")
+		_show("events" if invitation else "scout", L10n.t("Entry rejected. Check hardware and save status."))
 		return
 	var left: RobotSpec
 	var rival: RobotBlueprint
@@ -326,7 +328,7 @@ func _leave_match() -> void:
 	bout.queue_free()
 	bout = null
 	if _loan and abandoned:
-		_show("loan", "Exhibition left early. No payout or penalty.")
+		_show("loan", L10n.t("Exhibition left early. No payout or penalty."))
 	else:
 		_show("debrief")
 
@@ -344,11 +346,11 @@ func _failure() -> void:
 	_retry.add_child(center)
 	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var panel := _retry.card(center)
-	_retry.label(panel, "Result not saved", WorkshopView.BAD, 25)
+	_retry.label(panel, L10n.t("Result not saved"), WorkshopView.BAD, 25)
 	_retry.label(panel, club.store.warning)
-	_retry.label(panel, "Leaving an unresolved official entry will count as a forfeit.")
-	_retry.button(panel, "Retry save", "retry", "", true, true).grab_focus()
-	_retry.button(panel, "Leave career", "exit")
+	_retry.label(panel, L10n.t("Leaving an unresolved official entry will count as a forfeit."))
+	_retry.button(panel, L10n.t("Retry save"), "retry", "", true, true).grab_focus()
+	_retry.button(panel, L10n.t("Leave career"), "exit")
 	_retry.action.connect(_retry_save)
 
 
@@ -361,6 +363,6 @@ func _retry_save(command: String, _argument: String) -> void:
 	if bout:
 		_leave_match()
 	elif club.forfeit(club.state.pending.id):
-		_show("debrief", "Interrupted official entry forfeited.")
+		_show("debrief", L10n.t("Interrupted official entry forfeited."))
 	else:
 		_failure()

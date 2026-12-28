@@ -40,18 +40,18 @@ static func available(state: Dictionary) -> Array:
 
 static func obstacle(state: Dictionary, id: String) -> String:
 	if id not in available(state):
-		return "Not offered"
+		return L10n.t("Not offered")
 	for deal in active(state):
 		if id == deal.id:
-			return "Signed"
+			return L10n.t("Signed")
 		if sector(id) == sector(deal.id):
-			return "Conflicts: " + OFFERS[deal.id].name
+			return L10n.t("Conflicts: ") + OFFERS[deal.id].name
 	if id in state.cooldown:
-		return "Lost / wait %d bouts" % state.cooldown[id]
+		return L10n.t("Lost / wait %d bouts") % state.cooldown[id]
 	if id not in CareerTour.CLASSES[state.division].sponsors and id not in renewals(state):
 		var needed: int = SponsorBook.NATIONAL[id]
 		if state.get("rep", 0) < needed:
-			return "Unlock at %d REP" % needed
+			return L10n.t("Unlock at %d REP") % needed
 	return ""
 
 
@@ -90,9 +90,9 @@ static func sign(state: Dictionary, id: String, performance := false, counter :=
 
 static func progress(deal: Dictionary) -> String:
 	if deal.is_empty():
-		return "Unsigned"
+		return L10n.t("Unsigned")
 	var offer: Dictionary = OFFERS[deal.id]
-	return "%s   /   Targets  %d of %d   ·   Bouts  %d of %d" % [offer.name, deal.met, offer.target, deal.played, offer.term]
+	return L10n.t("%s   /   Targets  %d of %d   ·   Bouts  %d of %d") % [offer.name, deal.met, offer.target, deal.played, offer.term]
 
 
 static func equipped(offer: Dictionary, draft: RobotBlueprint) -> bool:
@@ -145,19 +145,19 @@ static func settle(state: Dictionary, draft: RobotBlueprint, report: Dictionary)
 		total += paid
 		deal.played += 1
 		deal.met += int(eligible)
-		var note := "%s  +$%d   ·   %d/%d targets   ·   %d/%d dates" % [
+		var note := L10n.t("%s  +$%d   ·   %d/%d targets   ·   %d/%d dates") % [
 			offer.name, paid, deal.met, offer.target, deal.played, offer.term]
 		if deal.played == offer.term:
 			if deal.met >= offer.target:
 				state[SEATS[seat]] = deal.id
 				if state.has("badges") and deal.id not in state.badges:
 					state.badges.append(deal.id)
-				note += "   ·   Renew"
+				note += L10n.t("   ·   Renew")
 			else:
 				state.cooldown[deal.id] = COOLDOWN
-				note += "   ·   Lost for %d dates" % COOLDOWN
+				note += L10n.t("   ·   Lost for %d dates") % COOLDOWN
 			state[seat] = {}
 		notes.append(note)
 	if notes.is_empty():
-		notes.append("Unsigned. Compare offers at Sponsors.")
+		notes.append(L10n.t("Unsigned. Compare offers at Sponsors."))
 	return {"pay": total, "note": "\n".join(notes)}

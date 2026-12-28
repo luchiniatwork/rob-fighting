@@ -30,3 +30,4 @@ func _ready() -> void:
 		ArenaMetal.box(model, Vector3(0.49, 0.85, 0.115), stripe, beacon).rotation.y = 0.28
 	for end in [-1, 1]:
 		ArenaMetal.box(model, Vector3(0.35, 0.18, 0.02), Vector3(0, 0.19, end * 0.62), beacon)
+	ArenaMetal.batch_boxes(model)

@@ -40,7 +40,7 @@ func get_blueprint() -> RobotBlueprint:
 func _ready() -> void:
 	ui.build(self, unrestricted_sandbox)
 	for design in extra_plans:
-		ui.preset.add_item("Class / " + design.display_name)
+		ui.preset.add_item(L10n.t("Class / ") + design.display_name)
 	ui.back.pressed.connect(exit_requested.emit)
 	ui.test.pressed.connect(test_current)
 	ui.trial.pressed.connect(_trial)
@@ -77,62 +77,47 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not event is InputEventJoypadButton or not event.pressed or not is_visible_in_tree():
+	if not event.is_pressed() or event.is_echo() or not is_visible_in_tree():
 		return
-	match event.button_index:
-		JOY_BUTTON_B:
+	if event is InputEventKey:
+		if event.alt_pressed or event.meta_pressed:
+			return
+		if ui.title.has_focus() or ui.config.custom.has_focus():
+			if event.is_action_pressed("ui_cancel"):
+				ui.deck.grab_focus()
+				get_viewport().set_input_as_handled()
+			return
+	var action := Bindings.action(event, Bindings.WORKSHOP)
+	match action:
+		"cancel":
 			if ui.config.visible:
 				_parts()
 			elif _brush != "" or _selected != "" or ui.title.has_focus():
 				_select("")
 			else:
 				exit_requested.emit()
-		JOY_BUTTON_LEFT_SHOULDER: ui.back.grab_focus()
-		JOY_BUTTON_RIGHT_SHOULDER: ui.deck.grab_focus()
-		JOY_BUTTON_Y: test_current()
+		"toolbar": ui.back.grab_focus()
+		"deck": ui.deck.grab_focus()
+		"quick": test_current()
+		"undo": _undo()
+		"frame": _settings(false)
+		"paint": _settings(true)
+		"trial": _trial()
+		"prev_part", "next_part":
+			_parts()
+			var ids := PartCatalog.PARTS.keys()
+			var step := 1 if action == "next_part" else -1
+			var start := ids.find(_brush) if _brush != "" else (-1 if step > 0 else 0)
+			var next: String = ids[posmod(start + step, ids.size())]
+			for i in WorkshopView.GROUPS.size():
+				if next in WorkshopView.GROUPS.values()[i]:
+					_category = i
+			_choose(next, false)
+		"rotate": _rotate()
+		"group": _trigger()
+		"delete", "remove": _remove()
+		"view": ui.deck.change_angle()
 		_: return
-	get_viewport().set_input_as_handled()
-
-
-func _unhandled_key_input(event: InputEvent) -> void:
-	if not event is InputEventKey or not event.pressed or event.echo or not is_visible_in_tree():
-		return
-	if ui.title.has_focus() or ui.config.custom.has_focus():
-		if event.keycode == KEY_ESCAPE:
-			ui.deck.grab_focus()
-			get_viewport().set_input_as_handled()
-		return
-	if event.ctrl_pressed and event.keycode == KEY_Z:
-		_undo()
-	elif not event.ctrl_pressed and not event.alt_pressed:
-		match event.keycode:
-			KEY_ESCAPE:
-				if ui.config.visible:
-					_parts()
-				elif _brush != "" or _selected != "":
-					_select("")
-				else:
-					exit_requested.emit()
-			KEY_T: _settings(false)
-			KEY_P: _settings(true)
-			KEY_D: _trial()
-			KEY_Q, KEY_E:
-				_parts()
-				var ids := PartCatalog.PARTS.keys()
-				var step := 1 if event.keycode == KEY_E else -1
-				var start := ids.find(_brush) if _brush != "" else (-1 if step > 0 else 0)
-				var next: String = ids[posmod(start + step, ids.size())]
-				for i in WorkshopView.GROUPS.size():
-					if next in WorkshopView.GROUPS.values()[i]:
-						_category = i
-				_choose(next, false)
-			KEY_R: _rotate()
-			KEY_G: _trigger()
-			KEY_DELETE, KEY_X: _remove()
-			KEY_V: ui.deck.change_angle()
-			_: return
-	else:
-		return
 	get_viewport().set_input_as_handled()
 
 
@@ -174,7 +159,7 @@ func _configure(field: String, value: String, source: Control) -> void:
 		_:
 			next.finish[field] = value
 	if not next.valid_options():
-		_notify("Enter six hex digits for paint. Example: 36a284.", true)
+		_notify(L10n.t("Enter six hex digits for paint. Example: 36a284."), true)
 	else:
 		_commit_fit(next, _selected)
 	ui.config.refresh(_draft, brands)
@@ -214,42 +199,42 @@ func _division(index: int) -> void:
 func _slots() -> void:
 	for i in BlueprintStore.SLOT_COUNT:
 		var saved := BlueprintStore.load_slot(i + 1, false)
-		var label := saved.display_name if saved else "Empty"
+		var label := saved.display_name if saved else L10n.t("Empty")
 		if saved and RobotAssembly.build(saved) == null:
-			label = "No cap · " + label
+			label = L10n.t("No cap · ") + label
 		ui.slot.set_item_text(i, "%02d  /  %s" % [i + 1, label])
 
 
 func _save() -> void:
 	var slot := ui.slot.selected + 1
 	if not unrestricted_sandbox and BlueprintStore.load_slot(slot) == null and BlueprintStore.load_slot(slot, false):
-		_notify("No-cap slot. Open unrestricted sandbox or choose another slot.", true)
+		_notify(L10n.t("No-cap slot. Open unrestricted sandbox or choose another slot."), true)
 		return
 	var error := BlueprintStore.save_slot(slot, _draft, not unrestricted_sandbox)
 	if error != OK:
-		_notify("Cannot save: " + error_string(error), true)
+		_notify(L10n.t("Cannot save: ") + error_string(error), true)
 		return
 	_slots()
-	_notify("Saved %s in slot %02d." % [_draft.display_name, slot])
+	_notify(L10n.t("Saved %s in slot %02d.") % [_draft.display_name, slot])
 
 
 func _load() -> void:
 	var slot := ui.slot.selected + 1
 	var saved := BlueprintStore.load_slot(slot, not unrestricted_sandbox)
 	if saved == null and not unrestricted_sandbox and BlueprintStore.load_slot(slot, false):
-		_notify("Overweight design. Open unrestricted sandbox to load it.", true)
+		_notify(L10n.t("Overweight design. Open unrestricted sandbox to load it."), true)
 		return
 	if saved == null:
-		_notify("Slot %02d is empty or invalid. Draft unchanged." % slot, true)
+		_notify(L10n.t("Slot %02d is empty or invalid. Draft unchanged.") % slot, true)
 		return
 	_apply(saved)
-	_notify("Loaded %s. Undo restores the previous draft." % _draft.display_name)
+	_notify(L10n.t("Loaded %s. Undo restores the previous draft.") % _draft.display_name)
 
 
 func test_current() -> void:
 	var spec := RobotAssembly.build(_draft, not unrestricted_sandbox)
 	if spec != null:
-		_notify("%s ready for risk-free testing." % spec.display_name)
+		_notify(L10n.t("%s ready for risk-free testing.") % spec.display_name)
 		test_requested.emit(spec)
 
 
@@ -345,7 +330,7 @@ func _choose_socket(index: int) -> void:
 	_socket = socket
 	_parts()
 	_show_category(3)
-	_notify("Choose a compatible tool for the %s socket from Parts." % socket)
+	_notify(L10n.t("Choose a compatible tool for the %s socket from Parts.") % L10n.t(socket))
 
 
 func _inspect_parent() -> void:
@@ -355,7 +340,7 @@ func _inspect_parent() -> void:
 func _attach(host: String) -> void:
 	var sockets := _sockets(host)
 	if sockets.is_empty():
-		_notify("Pick an arm base, fork or post first.", true)
+		_notify(L10n.t("Pick an arm base, fork or post first."), true)
 		return
 	var target := _socket if _selected == host else ""
 	if target == "":
@@ -365,7 +350,7 @@ func _attach(host: String) -> void:
 				break
 	if target == "":
 		_refresh_tools()
-		_notify("All sockets occupied. Select a mounted part to remove it.", true)
+		_notify(L10n.t("All sockets occupied. Select a mounted part to remove it."), true)
 		return
 	var next := _draft.copy()
 	var id := next.attach(_brush, host, target, _group)
@@ -421,7 +406,7 @@ func _refresh() -> void:
 	ui.division.select(PartCatalog.CAPS_KG.keys().find(_draft.division))
 	ui.mass_bar.visible = not unrestricted_sandbox
 	if unrestricted_sandbox:
-		ui.mass.text = "%s  /  No cap" % PartCatalog.weight_text(_report.mass_kg)
+		ui.mass.text = L10n.t("%s  /  No cap") % PartCatalog.weight_text(_report.mass_kg)
 	else:
 		ui.mass.text = "%s / %s" % [PartCatalog.weight_text(_report.mass_kg), PartCatalog.weight_text(_report.cap_kg)]
 		ui.meter(ui.mass_bar, _report.mass_kg, _report.cap_kg)
@@ -430,13 +415,13 @@ func _refresh() -> void:
 	ui.runtime.text = "%d s  ·  %d Wh" % [int(_report.endurance_s), _report.capacity_wh]
 	ui.price.text = "$%d" % _report.cost
 	var com := spec.center_of_mass
-	ui.offset.text = "%.1f %s  /  %.1f %s cm" % [absf(com.x * 100), "L" if com.x < 0 else "R", absf(com.z * 100), "F" if com.z < 0 else "B"]
-	ui.offset.tooltip_text = "Center of mass: left/right, front/back from the middle of the hull"
+	ui.offset.text = "%.1f %s  /  %.1f %s cm" % [absf(com.x * 100), L10n.t("L") if com.x < 0 else L10n.t("R"), absf(com.z * 100), L10n.t("F") if com.z < 0 else L10n.t("B")]
+	ui.offset.tooltip_text = L10n.t("Center of mass: left/right, front/back from the middle of the hull")
 	ui.drive.text = "%.1f m/s  ·  %.1f m/s²" % [spec.top_speed, spec.acceleration]
 	ui.steering.text = "%.2f rad/s" % spec.turn_rate
-	ui.clearance.text = "Clear" if _report.fit_errors.is_empty() else "Check fit"
+	ui.clearance.text = L10n.t("Fit OK") if _report.fit_errors.is_empty() else L10n.t("Check fit")
 	var ready: bool = _report.errors.is_empty()
-	ui.state.text = "✓  READY" if ready else "!  CHECK BUILD"
+	ui.state.text = L10n.t("✓  READY") if ready else L10n.t("!  CHECK BUILD")
 	ui.state.add_theme_color_override("font_color", WorkshopView.MINT if ready else WorkshopView.BAD)
 	ui.state.tooltip_text = "\n".join(_report.errors)
 	ui.test.disabled = not ready
@@ -457,35 +442,35 @@ func _refresh_tools() -> void:
 		ui.palette[id].tooltip_text = _description(part_def)
 	var placing := _brush != ""
 	var payload: bool = placing and PartCatalog.PARTS[_brush].has("plug")
-	ui.brush.text = "Select a part"
-	ui.info.text = "Pick a component above or inspect one on the deck. The crosshair marks balance."
+	ui.brush.text = L10n.t("Select a part")
+	ui.info.text = L10n.t("Pick a component above or inspect one on the deck. The crosshair marks balance.")
 	if placing:
 		var def: Dictionary = PartCatalog.PARTS[_brush]
-		ui.brush.text = "%s  /  %s" % [def.label, "Socket" if payload else "%d°" % (_turns * 90)]
+		ui.brush.text = "%s  /  %s" % [L10n.t(def.label), L10n.t("Socket") if payload else "%d°" % (_turns * 90)]
 		ui.info.text = _description(def)
 	var entry := _draft.part(_selected)
 	var sockets := _sockets(_selected)
 	ui.parent.visible = not entry.is_empty() and entry.parent != ""
 	ui.remove.disabled = entry.is_empty()
 	ui.rotate.disabled = payload or (not placing and (entry.is_empty() or entry.parent != ""))
-	ui.trigger.text = "G%d  [G]" % (_group if placing or entry.is_empty() else entry.group)
-	ui.trigger.tooltip_text = "Switch trigger group 1 / 2"
-	ui.selected.text = "No selection"
-	ui.details.text = "Inspect a part to change its rotation, trigger or attachments."
+	ui.trigger.text = "G%d  [%s]" % [_group if placing or entry.is_empty() else entry.group, Bindings.hint("group")]
+	ui.trigger.tooltip_text = L10n.t("Switch trigger group 1 / 2")
+	ui.selected.text = L10n.t("No selection")
+	ui.details.text = L10n.t("Inspect a part to change its rotation, trigger or attachments.")
 	if not entry.is_empty():
 		var def: Dictionary = PartCatalog.PARTS[entry.definition]
-		ui.selected.text = "%s   /   %s" % [def.label, entry.id]
-		ui.details.text = "%s  ·  %s\n%s" % [def.function.capitalize(), entry.socket if entry.parent != "" else "%d°" % (entry.turns * 90), _description(def, _draft.tuning.get(entry.id, {}))]
+		ui.selected.text = "%s   /   %s" % [L10n.t(def.label), entry.id]
+		ui.details.text = "%s  ·  %s\n%s" % [L10n.t(def.function.capitalize()), L10n.t(entry.socket) if entry.parent != "" else "%d°" % (entry.turns * 90), _description(def, _draft.tuning.get(entry.id, {}))]
 	for i in ui.sockets.size():
 		ui.sockets[i].visible = i < sockets.size()
 		if i < sockets.size():
 			var socket: String = sockets.keys()[i]
 			var child := _draft.occupant(_selected, socket)
-			var label := "+ Fit tool" if child.is_empty() else "%s   G%d" % [PartCatalog.PARTS[child.definition].label, child.group]
-			ui.sockets[i].text = "%s%s   /   %s" % ["› " if socket == _socket else "", socket.capitalize(), label]
+			var label := L10n.t("+ Fit tool") if child.is_empty() else "%s   G%d" % [L10n.t(PartCatalog.PARTS[child.definition].label), child.group]
+			ui.sockets[i].text = "%s%s   /   %s" % ["› " if socket == _socket else "", L10n.t(socket.capitalize()), label]
 	_preview(ui.deck.cursor)
 	if _report.errors.is_empty():
-		_notify("%d parts connected. Test runs do not spend funds or wear parts." % _draft.parts.size())
+		_notify(L10n.t("%d parts connected. Test runs do not spend funds or wear parts.") % _draft.parts.size())
 	else:
 		_notify(_report.errors[0], true)
 
@@ -493,14 +478,14 @@ func _refresh_tools() -> void:
 func _description(def: Dictionary, tuning: Dictionary = {}) -> String:
 	var kg: float = _report.cap_kg * def.weight / 1000.0
 	var watts: int = def.get("supply", 0) - def.get("watts", 0)
-	var hint: String = def.get("hint", "")
+	var hint: String = L10n.t(def.get("hint", ""))
 	if def.function == "drive":
 		var motor := PartCatalog.motor(def, tuning)
 		watts = -motor.watts
-		hint = "%.0f N  ·  %.1f m/s  ·  %d:1  ·  %s" % [motor.thrust, motor.speed, PartCatalog.GEARS[tuning.get("gear", "stock")].ratio, tuning.get("tyre", "stock")]
+		hint = "%.0f N  ·  %.1f m/s  ·  %d:1  ·  %s" % [motor.thrust, motor.speed, PartCatalog.GEARS[tuning.get("gear", "stock")].ratio, L10n.t(tuning.get("tyre", "stock"))]
 	elif def.has("mm"):
-		hint = "%s  ·  %d mm" % [def.material.capitalize(), def.mm]
-	return "%s  ·  $%d  ·  %+d W\n%d armor  ·  %.2f m high" % [PartCatalog.weight_text(kg), def.cost, watts, def.armor, def.height if def.has("height") else def.size.y] \
+		hint = "%s  ·  %d mm" % [L10n.t(def.material.capitalize()), def.mm]
+	return L10n.t("%s  ·  $%d  ·  %+d W\n%d armor  ·  %.2f m high") % [PartCatalog.weight_text(kg), def.cost, watts, def.armor, def.height if def.has("height") else def.size.y] \
 		+ ("\n" + hint if hint else "")
 
 
@@ -509,9 +494,9 @@ func _preview(cell: Vector2i) -> void:
 	var footprint := Vector2i.ZERO
 	var reason := ""
 	if _brush == "":
-		ui.hint.text = "Click to inspect  ·  Select a part from the rack to fit it"
+		ui.hint.text = L10n.t("Click to inspect  ·  Select a part from the rack to fit it")
 	elif PartCatalog.PARTS[_brush].has("plug"):
-		ui.hint.text = "Choose an edge-facing arm base" if PartCatalog.PARTS[_brush].plug in ["striker", "jaw"] else "Click a base, fork or post to attach %s" % PartCatalog.PARTS[_brush].label
+		ui.hint.text = L10n.t("Choose an edge-facing arm base") if PartCatalog.PARTS[_brush].plug in ["striker", "jaw"] else L10n.t("Click a base, fork or post to attach %s") % L10n.t(PartCatalog.PARTS[_brush].label)
 	else:
 		footprint = PartCatalog.footprint(_brush, _turns)
 		var next := _draft.copy()
@@ -519,7 +504,7 @@ func _preview(cell: Vector2i) -> void:
 		var errors: PackedStringArray = BlueprintValidator.check(next, not unrestricted_sandbox).fit_errors
 		if not errors.is_empty():
 			reason = errors[0]
-		ui.hint.text = reason if reason != "" else "Click to fit  ·  R rotates clockwise  ·  Esc cancels"
+		ui.hint.text = reason if reason != "" else L10n.t("Click to fit  ·  %s rotates clockwise  ·  %s cancels") % [Bindings.hint("rotate"), Bindings.hint("cancel")]
 	ui.hint.add_theme_color_override("font_color", WorkshopView.BAD if reason != "" else WorkshopView.TEXT)
 	ui.deck.highlight(_selected, footprint, reason == "")
 

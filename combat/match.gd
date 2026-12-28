@@ -212,33 +212,30 @@ func _input(event: InputEvent) -> void:
 		controls.handle(event)
 	if not event.is_pressed() or event.is_echo():
 		return
-	var key := KEY_NONE
-	var button := JOY_BUTTON_INVALID
-	if event is InputEventKey:
-		key = event.physical_keycode if event.physical_keycode else event.keycode
-	elif event is InputEventJoypadButton and event.device in controls.pads:
-		button = event.button_index
+	if event is InputEventJoypadButton and (event.device < 0 or event.device not in controls.pads):
+		return
+	var command := Bindings.action(event, Bindings.ARENA if report.is_empty() else Bindings.ARENA + Bindings.REPLAY)
 	if viewer:
-		if key == KEY_ESCAPE or button in [JOY_BUTTON_Y, JOY_BUTTON_B]:
+		if command in ["leave", "close"]:
 			_close_replay()
 		else:
-			viewer.handle(key, button)
-	elif tape and not report.is_empty() and (key in [KEY_P, KEY_H] or button in [JOY_BUTTON_X, JOY_BUTTON_RIGHT_SHOULDER]):
-		_show_replay(key == KEY_H or button == JOY_BUTTON_RIGHT_SHOULDER)
-	elif not report.is_empty() and (key == KEY_RIGHT or button == JOY_BUTTON_DPAD_RIGHT):
+			viewer.handle(command)
+	elif tape and not report.is_empty() and command in ["replay", "highlight"]:
+		_show_replay(command == "highlight")
+	elif not report.is_empty() and command == "next":
 		_hud.page(1)
-	elif not report.is_empty() and (key == KEY_LEFT or button == JOY_BUTTON_DPAD_LEFT):
+	elif not report.is_empty() and command == "previous":
 		_hud.page(-1)
-	elif (lesson or not managed_round) and (key == KEY_R or button == JOY_BUTTON_START):
+	elif (lesson or not managed_round) and command == "restart":
 		restart()
-	elif not trial and not managed_round and (key == KEY_TAB or button == JOY_BUTTON_BACK):
+	elif not trial and not managed_round and command == "mode":
 		local_versus = not local_versus
 		controls.switch_mode(Input.get_connected_joypads(), local_versus)
 		restart()
-	elif key == KEY_V:
+	elif command == "camera":
 		camera.reduced_motion = not camera.reduced_motion
 		_update_legend()
-	elif key == KEY_ESCAPE or button == JOY_BUTTON_Y:
+	elif command == "leave":
 		get_viewport().set_input_as_handled()
 		if exit_requested.get_connections().is_empty() and get_tree().current_scene == self:
 			get_tree().quit()

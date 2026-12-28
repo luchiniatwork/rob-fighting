@@ -84,7 +84,7 @@ static func _design(kind: String, division: String) -> RobotBlueprint:
 
 static func entry_error(draft: RobotBlueprint, division: String) -> String:
 	if draft.division != division:
-		return "Wrong division."
+		return L10n.t("Wrong division.")
 	var report := BlueprintValidator.check(draft)
 	if not report.errors.is_empty():
 		return report.errors[0]
@@ -102,12 +102,12 @@ static func entry_error(draft: RobotBlueprint, division: String) -> String:
 	var rules: Dictionary = CLASSES[division]
 	for id in rules.get("fit", {}):
 		if counts.get(id, 0) < rules.fit[id]:
-			return "Requires " + rules.rules + "."
+			return L10n.t("Requires ") + L10n.t(rules.rules) + "."
 	if (division != "antweight" and groups.is_empty()) or (division == "lightweight" and groups.size() < 2) \
 			or (division == WORLD and mini(drives.x, drives.y) < 2):
-		return "Requires " + rules.rules + "."
+		return L10n.t("Requires ") + L10n.t(rules.rules) + "."
 	if packs < rules.packs:
-		return "Fit a second battery on a free pair of cells."
+		return L10n.t("Fit a second battery on a free pair of cells.")
 	return ""
 
 
@@ -250,23 +250,23 @@ static func advance(division: String, team: Dictionary, winner: int) -> String:
 				cut = team.league.count(0) >= 2
 			if not cut:
 				team.step = CLOSED
-				return "Missed the cut. Start a new season."
-			return "Playoff berth secured."
+				return L10n.t("Missed the cut. Start a new season.")
+			return L10n.t("Playoff berth secured.")
 		if result.winner == -1:
-			return "Rival draw: %s and %s." % [RIVALS[pair[0]].name, RIVALS[pair[1]].name]
-		return "%s won. %s refitted." % [RIVALS[pair[result.winner]].name, RIVALS[pair[1 - result.winner]].name]
+			return L10n.t("Rival draw: %s and %s.") % [RIVALS[pair[0]].name, RIVALS[pair[1]].name]
+		return L10n.t("%s won. %s refitted.") % [RIVALS[pair[result.winner]].name, RIVALS[pair[1 - result.winner]].name]
 	if winner == -1:
-		return "Double KO. Replay this round."
+		return L10n.t("Double KO. Replay this round.")
 	if winner == 1:
 		if step == 0:
-			return "Regroup and retry the qualifier."
+			return L10n.t("Regroup and retry the qualifier.")
 		team.step = CLOSED
-		return "Eliminated. Start a new season."
+		return L10n.t("Eliminated. Start a new season.")
 	team.step += 1
 	if team.step == CLOSED:
 		team.cups += 1
-		return CLASSES[division].circuit + " champion!"
-	return "Through to the league." if step == 0 else "Through to the title bout."
+		return L10n.t(CLASSES[division].circuit) + L10n.t(" champion!")
+	return L10n.t("Through to the league.") if step == 0 else L10n.t("Through to the title bout.")
 
 
 static func _record(team: Dictionary, left: String, right: String, winner: int) -> void:

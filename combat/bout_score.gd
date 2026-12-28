@@ -76,23 +76,23 @@ func _value(facts: Dictionary, criterion: String) -> float:
 
 func _reason(facts: Dictionary, criterion: String) -> String:
 	match criterion:
-		"damage": return "%.1f damage · Systems disabled: %d · Breaches: %d" % [facts.damage, facts.failures, facts.breaches]
-		"attack": return "%.1f s advancing · Attacks: %d" % [facts.advance_s, facts.attacks]
-		_: return "%.1f s in control · Knockdowns: %d" % [facts.control_s, facts.knockdowns]
+		"damage": return L10n.t("%.1f damage · Systems disabled: %d · Breaches: %d") % [facts.damage, facts.failures, facts.breaches]
+		"attack": return L10n.t("%.1f s advancing · Attacks: %d") % [facts.advance_s, facts.attacks]
+		_: return L10n.t("%.1f s in control · Knockdowns: %d") % [facts.control_s, facts.knockdowns]
 
 
 func decision() -> Array[Dictionary]:
 	var ballots: Array[Dictionary] = []
 	for judge in 3:
 		var vote := _coin
-		var reason := "exact tie · neutral draw of lots"
+		var reason := L10n.t("exact tie · neutral draw of lots")
 		for criterion: String in PRIORITY[judge]:
 			var difference := _value(metrics[0], criterion) - _value(metrics[1], criterion)
 			if absf(difference) > 0.00001:
 				vote = 0 if difference > 0 else 1
 				reason = _reason(metrics[vote], criterion)
 				if criterion != PRIORITY[judge][0]:
-					reason = "Tiebreak: " + reason
+					reason = L10n.t("Tiebreak: ") + reason
 				break
 		ballots.append({"judge": JUDGES[judge], "vote": vote, "reason": reason})
 	return ballots

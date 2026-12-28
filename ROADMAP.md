@@ -3,9 +3,9 @@
 Design intent: [game design](docs/DESIGN.md). Check results, fixes, and limitations: [work log](docs/WORKLOG.md).
 A checked box means the integrated game passed its check, not that someone started writing the code.
 
-**Phases 1–11 are complete.** Phase 12 audio is integrated pending original recordings and listening tests.
-Next: desktop release and accessibility. Phase 14 remains optional. See the [implementation plan](docs/DESIGN.md#implementation-plan)
-for the order of work, dependencies and design constraints.
+**Phases 1–11 are complete.** Phase 12 needs original recordings and listening tests. Phase 13 has
+desktop builds, with [native release checks](docs/DESKTOP.md#native-smoke-and-manual-release-gates)
+still open. Phase 14 remains optional. See the [implementation plan](docs/DESIGN.md#implementation-plan).
 
 ## 1 — Combat prototype
 
@@ -141,10 +141,14 @@ and speakers, saved mix settings, mute, pause, rematches and transitions back to
 
 ## 13 — Desktop release and accessibility
 
-- [ ] Add keyboard and gamepad remapping, resolution and fullscreen controls, and localization.
+- [x] Add keyboard and gamepad remapping, resolution and fullscreen controls, and localization.
 - [ ] Profile and optimize graphics presets on native GPUs. Verify physical controllers and audio devices.
 - [ ] Automate clean imports, regression tests, exports and smoke tests for Windows, Linux and macOS.
-- [ ] Produce standalone desktop packages that do not require the editor or a development environment.
+- [x] Produce standalone desktop packages that do not require the editor or a development environment.
+
+The local builder exported and inspected all three archives. It ran the Linux native smoke test without
+Godot or the Nix store installed in the sandbox. Run the automated smoke checks on Windows and macOS
+before closing the cross-platform automation item. Confirm actual fullscreen transitions on native desktops.
 
 **Exit:** On each supported OS, install a clean package, rebind controls, switch language and display mode,
 play local versus with two devices, and save and resume a career. Publish the hardware and frame-time results.

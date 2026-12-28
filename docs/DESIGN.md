@@ -198,10 +198,11 @@ runner and replay the six-division campaign before treating the new physics as t
 - **12 · Audio.** Use the existing actuator, impact and landing events to trigger original recordings and
   synthesized layers. Separate mix controls by source. Test whether players can hear critical failures over
   spatial reflections, the crowd, commentary and music. Preserve quiet and mute settings across modes.
-- **13 · Release.** Start native GPU profiling during Phase 8. Record frame times by hardware, venue and
-  preset, separately from headless simulation timings. Test remapping, controller ownership, translated
-  menus and focus at supported resolutions. Extend Linux build checks to automated standalone exports;
-  verify Windows, Linux and macOS packages on clean machines without Godot or the Nix store.
+- **13 · Release.** Store physical controls by stable action ID, not device ID or translated label.
+  Keep emergency navigation available and revert unconfirmed display changes. Test remapping, controller
+  ownership, translated menus and focus at supported sizes. Follow the [desktop guide](DESKTOP.md)
+  to verify standalone packages on each OS. Record native GPU frame times separately from software
+  rendering and headless simulation. Archive inspection alone is not a successful launch.
 - **14 · Optional online play.** Keep this outside the offline release criteria. If approved, start in Free
   Mode. Test how to resolve conflicting simulation results, validate builds and handle disconnects before
   choosing a networking model. Do not let remote match data modify a career.

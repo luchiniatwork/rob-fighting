@@ -29,7 +29,7 @@ func observe(driver: Fighter, rival: Fighter, delta: float) -> void:
 	if _age >= COMMIT + WARNING:
 		cue = ""
 	else:
-		cue = _pattern + TELLS[_response(driver)]
+		cue = _pattern + L10n.t(TELLS[_response(driver)])
 	var to_us := (driver.global_position - rival.global_position).slide(Vector3.UP)
 	var gap := to_us.length()
 	var line := to_us.normalized()
@@ -49,8 +49,8 @@ func observe(driver: Fighter, rival: Fighter, delta: float) -> void:
 	if _rest > 0.0 or not driver.mobile:
 		return
 	if (charge and _charges > 0.0) or (stroke and _strokes > 0.0):
-		_pattern = ("Rush read" if charge and _charges > 0.0 else "Tool read") + "  /  CPU "
-		cue = _pattern + TELLS[_response(driver)]
+		_pattern = (L10n.t("Rush read") if charge and _charges > 0.0 else L10n.t("Tool read")) + "  /  CPU "
+		cue = _pattern + L10n.t(TELLS[_response(driver)])
 		_charges = 0.0
 		_strokes = 0.0
 		_age = 0.0

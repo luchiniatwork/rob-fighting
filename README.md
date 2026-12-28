@@ -9,14 +9,18 @@ Follow the [roadmap](ROADMAP.md) and [test log](docs/WORKLOG.md) for verified pr
 
 ## Play
 
-Open `project.godot` in Godot 4.8 and press **F5**. With the command-line executable on your path:
+For standalone Linux, Windows and macOS archives, see the [desktop guide](docs/DESKTOP.md).
+To play from source, open `project.godot` in Godot 4.8 and press **F5**. With Godot on your path:
 
 ```sh
 godot --headless --editor --path . --quit
 godot --path .
 ```
 
-Use **Arrows / D-pad** to move, **Enter / A** to select, and **Esc / B** to go back.
+The controls below are defaults. Use **Arrows / D-pad** to move, **Enter / A** to select, and **Esc / B** to go back.
+In **Settings & controls**, use **Remap controls** to change keys and buttons for each player.
+**Display & language** selects English or Spanish, window size and fullscreen. Confirm a display change
+within 12 seconds or the game restores the previous settings.
 
 - **Pit school** teaches driving, lining up and flipping an idle target. It also explains builds and contracts.
   Use the keyboard, a controller, or the lesson's on-screen controls. **Advanced drills** covers pit pushes,

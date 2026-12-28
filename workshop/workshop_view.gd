@@ -99,35 +99,35 @@ func build(root: Control, unrestricted := false) -> void:
 	message = _label(status, "", TEXT, 15)
 	message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	message.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_label(status, "Esc / B   Cancel / Back", MUTED, 14)
+	_label(status, L10n.t("%s   Cancel / Back") % [Bindings.hint("cancel")], MUTED, 14)
 
 
 func _header(content: VBoxContainer, unrestricted: bool) -> void:
 	var header := _row(content, 8)
 	header.custom_minimum_size.y = 44
-	back = _button(header, "‹  Back")
-	_label(header, "  NO CAP  " if unrestricted else "  WORKSHOP  ", AMBER, 22)
+	back = _button(header, L10n.t("‹  Back"))
+	_label(header, L10n.t("  NO CAP  ") if unrestricted else L10n.t("  WORKSHOP  "), AMBER, 22)
 	title = LineEdit.new()
-	title.placeholder_text = "Robot name"
-	title.tooltip_text = "Name this design (up to 28 characters)"
+	title.placeholder_text = L10n.t("Robot name")
+	title.tooltip_text = L10n.t("Name this design (up to 28 characters)")
 	title.max_length = 28
 	title.custom_minimum_size.x = 158
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	preset = _option(header)
-	preset.add_item("New build…")
+	preset.add_item(L10n.t("New build…"))
 	for id in RobotBlueprint.PRESETS:
-		preset.add_item("New / " + id.capitalize())
-	preset.add_item("Empty deck")
+		preset.add_item(L10n.t("New / ") + L10n.t(id.capitalize()))
+	preset.add_item(L10n.t("Empty deck"))
 	_label(header, "   /   ", LINE, 20)
 	slot = _option(header)
 	slot.custom_minimum_size.x = 156
 	slot.fit_to_longest_item = false
 	for i in BlueprintStore.SLOT_COUNT:
-		slot.add_item("Slot %d" % (i + 1))
-	save = _button(header, "Save")
-	load_build = _button(header, "Load")
-	test = _button(header, "   Test arena   ›   ")
+		slot.add_item(L10n.t("Slot %d") % (i + 1))
+	save = _button(header, L10n.t("Save"))
+	load_build = _button(header, L10n.t("Load"))
+	test = _button(header, L10n.t("   Test arena   ›   "))
 	test.add_theme_stylebox_override("normal", _box(AMBER, AMBER))
 	test.add_theme_stylebox_override("hover", _box(Color("ffe1ad"), TEXT))
 	test.add_theme_color_override("font_color", BG)
@@ -141,12 +141,12 @@ func _header(content: VBoxContainer, unrestricted: bool) -> void:
 
 
 func _catalog(left: VBoxContainer) -> void:
-	_label(left, "01    /    PARTS", MINT, 16)
+	_label(left, L10n.t("01    /    PARTS"), MINT, 16)
 	var tabs := GridContainer.new()
 	tabs.columns = 2
 	left.add_child(tabs)
 	for category in GROUPS:
-		var tab := _button(tabs, category)
+		var tab := _button(tabs, L10n.t(category))
 		tab.toggle_mode = true
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		categories.append(tab)
@@ -154,11 +154,11 @@ func _catalog(left: VBoxContainer) -> void:
 	for group in GROUPS.values():
 		for id in group:
 			var def: Dictionary = PartCatalog.PARTS[id]
-			var item := _button(items, def.label)
+			var item := _button(items, L10n.t(def.label))
 			item.custom_minimum_size.y = 30
 			item.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			item.toggle_mode = true
-			var dimensions := ("PIVOT" if def.plug == "striker" else str(def.plug).to_upper()) if def.has("plug") else "%d × %d" % [def.cells.x, def.cells.y]
+			var dimensions := (L10n.t("PIVOT") if def.plug == "striker" else L10n.t(str(def.plug).to_upper())) if def.has("plug") else "%d × %d" % [def.cells.x, def.cells.y]
 			var tag := _label(item, dimensions, MUTED, 13)
 			tag.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
 			tag.position.x -= 12
@@ -169,27 +169,27 @@ func _catalog(left: VBoxContainer) -> void:
 	info = _label(left, "", MUTED, 14)
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.custom_minimum_size.y = 62
-	inspect = _button(left, "Select / inspect   [Esc]")
+	inspect = _button(left, L10n.t("Select / inspect   [%s]") % [Bindings.hint("cancel")])
 
 
 func _workbench(bench: VBoxContainer) -> void:
 	var tools := _row(bench, 6)
 	position = _label(tools, "", MINT, 15)
 	position.custom_minimum_size.x = 42
-	_label(tools, "6 × 7    /    ▲ FRONT", MUTED, 14)
+	_label(tools, L10n.t("6 × 7    /    ▲ FRONT"), MUTED, 14)
 	_space(tools)
-	undo = _button(tools, "Undo")
-	undo.tooltip_text = "Undo the last edit, load or preset (Ctrl + Z)"
-	balance = _button(tools, "Balance")
+	undo = _button(tools, L10n.t("Undo"))
+	undo.tooltip_text = L10n.t("Undo the last edit, load or preset (%s)") % [Bindings.hint("undo")]
+	balance = _button(tools, L10n.t("Balance"))
 	balance.toggle_mode = true
 	balance.button_pressed = true
-	balance.tooltip_text = "Show the center of mass on the deck"
-	view_angle = _button(tools, "View  [V]")
+	balance.tooltip_text = L10n.t("Show the center of mass on the deck")
+	view_angle = _button(tools, L10n.t("View  [%s]") % [Bindings.hint("view")])
 	var actions := _row(bench, 6)
-	setup = _button(actions, "Frame & drive  [T]")
-	paint = _button(actions, "Paint  [P]")
-	trial = _button(actions, "Road test  [D]")
-	trial.tooltip_text = "Automatic turn, acceleration and wall-load endurance test"
+	setup = _button(actions, L10n.t("Frame & drive  [%s]") % [Bindings.hint("frame")])
+	paint = _button(actions, L10n.t("Paint  [%s]") % [Bindings.hint("paint")])
+	trial = _button(actions, L10n.t("Road test  [%s]") % [Bindings.hint("trial")])
+	trial.tooltip_text = L10n.t("Automatic turn, acceleration and wall-load endurance test")
 	for action in [setup, paint, trial]:
 		action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	deck.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -198,32 +198,32 @@ func _workbench(bench: VBoxContainer) -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.custom_minimum_size.y = 26
 	hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	var keys := _label(bench, "Arrows  Move   ·   Enter/A  Fit   ·   Q/E  Parts   ·   LB/RB  Menu/deck", MUTED, 14)
+	var keys := _label(bench, L10n.t("Arrows  Move   ·   %s  Fit   ·   %s/%s  Parts   ·   %s/%s  Menu/deck") % [Bindings.hint("accept"), Bindings.hint("prev_part"), Bindings.hint("next_part"), Bindings.hint("toolbar"), Bindings.hint("deck")], MUTED, 14)
 	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
 func _report(right: VBoxContainer) -> void:
 	var heading := _row(right)
-	_label(heading, "02    /    BUILD", MINT, 16)
+	_label(heading, L10n.t("02    /    BUILD"), MINT, 16)
 	_space(heading)
 	division = _option(heading)
 	for id in PartCatalog.CAPS_KG:
-		division.add_item(id.capitalize())
-	mass = _stat(right, "Mass")
+		division.add_item(L10n.t(id.capitalize()))
+	mass = _stat(right, L10n.t("Mass"))
 	mass_bar = _meter(right)
-	power = _stat(right, "Power")
+	power = _stat(right, L10n.t("Power"))
 	power_bar = _meter(right)
-	runtime = _stat(right, "Full draw")
-	price = _stat(right, "Parts value")
-	offset = _stat(right, "Balance")
-	drive = _stat(right, "Speed")
-	steering = _stat(right, "Turn rate")
-	clearance = _stat(right, "Clearance")
+	runtime = _stat(right, L10n.t("Full draw"))
+	price = _stat(right, L10n.t("Parts value"))
+	offset = _stat(right, L10n.t("Balance"))
+	drive = _stat(right, L10n.t("Speed"))
+	steering = _stat(right, L10n.t("Turn rate"))
+	clearance = _stat(right, L10n.t("Clearance"))
 	_space(right)
 	var section := _row(right)
-	_label(section, "03    /    INSPECT", MINT, 16)
+	_label(section, L10n.t("03    /    INSPECT"), MINT, 16)
 	_space(section)
-	parent = _button(section, "↑ Parent")
+	parent = _button(section, L10n.t("↑ Parent"))
 	selected = _label(right, "", AMBER, 17)
 	details = _label(right, "", MUTED, 14)
 	details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -231,9 +231,9 @@ func _report(right: VBoxContainer) -> void:
 	for i in 2:
 		sockets.append(_button(right, ""))
 	var actions := _row(right, 4)
-	rotate = _button(actions, "Turn  R")
-	trigger = _button(actions, "G1  G")
-	remove = _button(actions, "Remove  X")
+	rotate = _button(actions, L10n.t("Turn  %s") % [Bindings.hint("rotate")])
+	trigger = _button(actions, L10n.t("G1  %s") % [Bindings.hint("group")])
+	remove = _button(actions, L10n.t("Remove  %s") % [Bindings.hint("remove")])
 	for action in [rotate, trigger, remove]:
 		action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 

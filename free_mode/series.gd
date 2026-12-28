@@ -47,8 +47,8 @@ func _finish(report: Dictionary) -> void:
 
 func title() -> String:
 	if last_winner < 0:
-		return "Draw   /   First blood trade" if _trade else "Draw   /   Double knockout"
+		return L10n.t("Draw   /   First blood trade") if _trade else L10n.t("Draw   /   Double knockout")
 	var side := "P1" if last_winner == 0 else ("P2" if local else "CPU")
 	if target > 1 and complete():
-		return side + " wins the series"
-	return "%s wins round %d" % [side, rounds] if target > 1 else side + " wins"
+		return side + L10n.t(" wins the series")
+	return L10n.t("%s wins round %d") % [side, rounds] if target > 1 else side + L10n.t(" wins")

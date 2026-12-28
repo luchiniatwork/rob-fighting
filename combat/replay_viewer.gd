@@ -53,22 +53,22 @@ func restore() -> void:
 		_arena.devices[i].display_pose(last.hazards[i])
 
 
-func handle(key: Key, button: JoyButton) -> void:
-	if key == KEY_H or button == JOY_BUTTON_RIGHT_SHOULDER:
+func handle(command: String) -> void:
+	if command == "highlight":
 		_highlight()
-	elif key == KEY_HOME or button == JOY_BUTTON_LEFT_SHOULDER:
+	elif command == "full":
 		_full()
-	elif key == KEY_P or button == JOY_BUTTON_X:
+	elif command == "replay":
 		speed = 0.25 if speed == 1.0 else 1.0
-	elif key == KEY_SPACE or button == JOY_BUTTON_A:
+	elif command == "play":
 		if cursor >= _to:
 			cursor = _from
 			playing = true
 		else:
 			playing = not playing
-	elif key == KEY_LEFT or button == JOY_BUTTON_DPAD_LEFT:
+	elif command == "previous":
 		cursor = maxf(_from, cursor - 1.0 / tape.step)
-	elif key == KEY_RIGHT or button == JOY_BUTTON_DPAD_RIGHT:
+	elif command == "next":
 		cursor = minf(_to, cursor + 1.0 / tape.step)
 	_paint()
 
@@ -104,10 +104,10 @@ func _paint() -> void:
 	if cursor >= _to:
 		playing = false
 	var sample := tape.frame(index)
-	var title := "INSTANT REPLAY" if _clip < 0 else "HIGHLIGHT  %d / %d" % [_clip + 1, _marks.size()]
+	var title := L10n.t("INSTANT REPLAY") if _clip < 0 else L10n.t("HIGHLIGHT  %d / %d") % [_clip + 1, _marks.size()]
 	var mode := "1×" if speed == 1.0 else "¼×"
 	if not playing:
-		mode += "   /   END · Space or A to repeat" if index == _to else "   /   PAUSED"
+		mode += L10n.t("   /   END · %s to repeat") % [Bindings.hint("play")] if index == _to else L10n.t("   /   PAUSED")
 	_status.text = "%s      ·      %.2f s      ·      %s" % [title, sample.elapsed, mode]
 	_progress.anchor_right = float(index + 1) / tape.size()
 	if index == _last:
@@ -145,15 +145,15 @@ func _caption(index: int) -> String:
 	for i in range(index, maxi(-1, index - ceili(0.7 / tape.step)), -1):
 		var labels := PackedStringArray()
 		for event in tape.frame(i).events:
-			var message := "%s   /   %s" % [_names[event.victim], event.kind.to_upper()]
+			var message := "%s   /   %s" % [_names[event.victim], L10n.t(event.kind).to_upper()]
 			if event.damage > 0:
 				message += "   −%.1f" % event.damage
 			if not event.broken.is_empty():
-				message += "   LOST: " + ", ".join(event.broken)
+				message += L10n.t("   LOST: ") + ", ".join(event.broken)
 			labels.append(message)
 		if not labels.is_empty():
 			return "       ·       ".join(labels)
-	return "Recorded poses   /   No live play"
+	return L10n.t("Recorded poses   /   No live play")
 
 
 func _build_hud(markers: bool) -> void:
@@ -198,10 +198,10 @@ func _build_hud(markers: bool) -> void:
 		tick.offset_bottom = 10
 	var keys := Label.new()
 	_line(bottom, keys, 13, 18, Color.WHITE)
-	keys.text = "Space / A   Pause or play       Left / Right   Skip 1 s       P / X   Speed       H / RB   Next highlight"
+	keys.text = L10n.t("%s   Pause or play       %s / %s   Skip 1 s       %s   Speed       %s   Next highlight") % [Bindings.hint("play"), Bindings.hint("previous"), Bindings.hint("next"), Bindings.hint("replay"), Bindings.hint("highlight")]
 	var back := Label.new()
 	_line(bottom, back, 43, 17, FightHud.MUTED)
-	back.text = "Home / LB   Full recording         Esc / Y   Return to result"
+	back.text = L10n.t("%s   Full recording         %s   Return to result") % [Bindings.hint("full"), Bindings.hint("leave")]
 
 
 func _line(parent: Control, label: Label, y: float, size_px: int, tint: Color) -> void:

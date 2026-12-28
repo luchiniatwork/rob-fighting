@@ -20,14 +20,30 @@ const SCORES := {
 	&"win": [[80, 131, 310, 715, 2230, 0.5], [120, 180, 440, 1970, 2570, 1.0],
 		[86, 150, 390, 2010, 2700, 0.87], [135, 110, 260, 1670, 2430, 0.5]],
 }
+# Spanish calls: lucha, ka-o, tiempo, empate, gana. Same mixer and envelope.
+const A := [140, 176, 820, 1380, 2730, 1.0]
+const E := [95, 156, 520, 1900, 2510, 0.95]
+const O := [165, 126, 530, 890, 2440, 0.91]
+const M := [73, 112, 245, 1040, 2070, 0.56]
+const ES := {
+	&"fight": [[63, 117, 370, 1310, 2540, 0.72], [166, 182, 335, 810, 2390, 1.0],
+		REST, [104, 0, 2310, 3440, 5470, 0.7], A],
+	&"ko": [K, A, REST, O],
+	&"time": [T, [65, 153, 320, 2180, 2900, 0.79], E, M, REST, [28, 0, 960, 2100, 3130, 0.6], O],
+	&"draw": [E, M, REST, [32, 0, 1020, 2230, 3300, 0.59], A, REST, T, E],
+	&"win": [[36, 0, 1240, 1680, 2610, 0.48], A, [82, 131, 275, 1680, 2550, 0.52],
+		[169, 116, 770, 1420, 2680, 0.91]],
+}
 static var _bank: Dictionary[StringName, AudioStreamWAV] = {}
 
 
 static func clip(cue: StringName) -> AudioStreamWAV:
-	if not _bank.has(cue):
-		var voice := SoundBank.take(cue)
-		_bank[cue] = voice if voice else _speak(SCORES[cue])
-	return _bank[cue]
+	var spanish := L10n.locale == "es" and ES.has(cue)
+	var key := StringName("es_" + String(cue)) if spanish else cue
+	if not _bank.has(key):
+		var voice := SoundBank.take(key)
+		_bank[key] = voice if voice else _speak(ES[cue] if spanish else SCORES[cue])
+	return _bank[key]
 
 
 static func _speak(score: Array) -> AudioStreamWAV:

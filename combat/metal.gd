@@ -30,6 +30,24 @@ static func box(parent: Node3D, size: Vector3, at: Vector3, material: Material) 
 	return place(parent, mesh, at, material)
 
 
+# Bake only rigidly related boxes. Retain the original material references so
+# lamps, including replay poses, still switch independently on each machine.
+static func batch_boxes(parent: Node3D) -> void:
+	var groups: Dictionary[Material, SurfaceTool] = {}
+	for child in parent.get_children():
+		if not child is MeshInstance3D or not child.mesh is BoxMesh:
+			continue
+		var paint: Material = child.material_override
+		if not groups.has(paint):
+			var builder := SurfaceTool.new()
+			builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+			groups[paint] = builder
+		groups[paint].append_from(child.mesh, 0, child.transform)
+		child.free()
+	for paint in groups:
+		place(parent, groups[paint].commit(), Vector3.ZERO, paint)
+
+
 static func cylinder(parent: Node3D, radius: float, length: float, at: Vector3, material: Material) -> MeshInstance3D:
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = radius

@@ -6,6 +6,7 @@ const Ink := preload("res://workshop/workshop_view.gd")
 var body: HBoxContainer
 var back: Callable
 var footer: Label
+var back_hint: Label
 
 
 func build(section: String, go_back := Callable()) -> void:
@@ -28,9 +29,9 @@ func build(section: String, go_back := Callable()) -> void:
 	label(head, " / ", Ink.LINE, 30)
 	label(head, section.to_upper(), Ink.MINT, 20).size_flags_horizontal = SIZE_EXPAND_FILL
 	if back.is_valid():
-		action(head, "Back", "‹   Back", back)
+		action(head, "Back", L10n.t("‹   Back"), back)
 	else:
-		label(head, "DESKTOP     /     LOCAL PLAY", Ink.MUTED, 15)
+		label(head, L10n.t("DESKTOP     /     LOCAL PLAY"), Ink.MUTED, 15)
 	_rule(layout)
 	body = HBoxContainer.new()
 	body.add_theme_constant_override("separation", 18)
@@ -39,9 +40,9 @@ func build(section: String, go_back := Callable()) -> void:
 	_rule(layout)
 	var bottom := HBoxContainer.new()
 	layout.add_child(bottom)
-	footer = label(bottom, "Arrows / D-pad   Move       Enter / A   Select", Ink.MUTED, 16)
+	footer = label(bottom, L10n.t("Arrows / D-pad   Move       %s   Select") % [Bindings.hint("accept")], Ink.MUTED, 16)
 	footer.size_flags_horizontal = SIZE_EXPAND_FILL
-	label(bottom, "Esc / B   Back" if back.is_valid() else "PIT SCHOOL     /     START HERE TO LEARN", Ink.MUTED, 16)
+	back_hint = label(bottom, L10n.t("%s   Back") % [Bindings.hint("cancel")] if back.is_valid() else L10n.t("PIT SCHOOL     /     START HERE TO LEARN"), Ink.MUTED, 16)
 
 
 func _rule(parent: Control) -> void:
@@ -141,12 +142,12 @@ func picker(parent: Control, library: FreeLibrary, id: String, current: String, 
 		var draft := library.copy(key, true)
 		var report := RobotAssembly.preview(draft, false)
 		view.display(report.spec, paint)
-		stats.text = "%s   /   %s   /   %d parts" % [draft.division.capitalize(),
+		stats.text = L10n.t("%s   /   %s   /   %d parts") % [L10n.t(draft.division.capitalize()),
 			PartCatalog.weight_text(report.mass_kg), draft.parts.size()]
 		var arsenal := PackedStringArray()
 		for part in report.records:
 			if part.weapon != "":
-				arsenal.append(PartCatalog.PARTS[part.definition].label)
+				arsenal.append(L10n.t(PartCatalog.PARTS[part.definition].label))
 		tools.text = "  ·  ".join(arsenal)
 		tools.tooltip_text = tools.text
 		changed.call(key)

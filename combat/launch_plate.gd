@@ -26,6 +26,8 @@ func _ready() -> void:
 		for z in [-0.2, 0.2]:
 			var at := Vector3(0.2 * x, 0.043, z)
 			ArenaMetal.box(_piston, Vector3(0.49, 0.018, 0.13), at, _lamp).rotation.y = -0.55 * x
+	ArenaMetal.batch_boxes(_piston)
+	ArenaMetal.batch_boxes(self)
 
 
 func recorded_pose() -> Vector2:

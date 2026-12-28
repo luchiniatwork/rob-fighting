@@ -38,6 +38,7 @@ func _ready() -> void:
 		ArenaMetal.box(rotor, Vector3(0.16, 0.62, 0.25), tooth, steel).rotation.y = angle + 0.4 * _direction
 		var mark := Vector3(0, 0.89, 0.32).rotated(Vector3.UP, angle)
 		ArenaMetal.box(rotor, Vector3(0.12, 0.03, 0.17), mark, _lamp).rotation.y = angle + 0.55 * _direction
+	ArenaMetal.batch_boxes(rotor)
 
 
 func recorded_pose() -> Vector2:

@@ -30,5 +30,5 @@ func slot_number(id: String) -> int:
 
 func label(id: String) -> String:
 	var slot := slot_number(id)
-	var prefix := "Slot %02d" % slot if slot else "Preset"
-	return "%s   /   %s%s" % [prefix, "No cap · " if id in over_cap else "", designs[id].display_name]
+	var prefix := L10n.t("Slot %02d") % slot if slot else L10n.t("Preset")
+	return "%s   /   %s%s" % [prefix, L10n.t("No cap · ") if id in over_cap else "", designs[id].display_name]

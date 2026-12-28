@@ -2,14 +2,7 @@ class_name CombatInput
 extends RefCounted
 ## Keyboard lanes are always available. Never transfer controls from
 ## one robot to the other due to a connection change mid-round.
-const KEYS := [
-	[KEY_W, KEY_S, KEY_A, KEY_D, KEY_SPACE, KEY_E, KEY_F],
-	[KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_ENTER, KEY_K, KEY_M],
-]
-const PAD := [
-	JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT,
-	JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_A, JOY_BUTTON_X, JOY_BUTTON_B,
-]
+var _ids := [Bindings.page(0), Bindings.page(1)]
 
 var pads: Array[int] = [-1, -1]
 var _keys: Dictionary = {}
@@ -102,16 +95,16 @@ func handle(event: InputEvent) -> void:
 		if event.pressed and not event.echo:
 			for player in 2:
 				for index in 2:
-					if code == KEYS[player][4 + index]:
+					if code == Bindings.active[_ids[player][4 + index]][0]:
 						_key_trigger[player] |= 1 << index
 		return
 	var slot := pads.find(event.device)
 	if slot < 0 or event.device < 0:
 		return
-	if event is InputEventJoypadButton:
+	if event is InputEventJoypadButton and event.button_index >= 0:
 		_buttons[slot][event.button_index] = event.pressed
 		for index in 2:
-			if event.button_index == PAD[4 + index] and event.pressed:
+			if event.button_index == Bindings.active[_ids[slot][4 + index]][1] and event.pressed:
 				_pad_trigger[slot] |= 1 << index
 	elif event is InputEventJoypadMotion:
 		if event.axis == JOY_AXIS_LEFT_X:
@@ -138,7 +131,8 @@ func command(slot: int) -> CombatCommand:
 
 
 func _strength(slot: int, action: int) -> float:
-	return 1.0 if _keys.get(KEYS[slot][action], false) or _buttons[slot].get(PAD[action], false) else 0.0
+	var pair: Array = Bindings.active[_ids[slot][action]]
+	return 1.0 if _keys.get(pair[0], false) or _buttons[slot].get(pair[1], false) else 0.0
 
 
 func _deadzone(value: float) -> float:

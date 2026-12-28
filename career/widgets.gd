@@ -185,8 +185,8 @@ func pager(root: Control, page: int, total: int, count: int) -> void:
 		return
 	var line := row(root)
 	var pages := ceili(float(total) / count)
-	button(line, "‹  Prev", "index", str(page - 1), page > 0)
+	button(line, L10n.t("‹  Prev"), "index", str(page - 1), page > 0)
 	space(line)
 	label(line, "%02d   /   %02d" % [page + 1, pages], MUTED, 15)
 	space(line)
-	button(line, "Next  ›", "index", str(page + 1), page < pages - 1)
+	button(line, L10n.t("Next  ›"), "index", str(page + 1), page < pages - 1)

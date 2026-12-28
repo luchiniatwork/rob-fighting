@@ -89,6 +89,8 @@ func _ready() -> void:
 		add_child(side)
 		side.rotation.y = i * PI * 0.5
 		_perimeter(side, i % 2 == 0)
+		Metal.batch_boxes(side)
+	Metal.batch_boxes(self)
 	var gallery := ArenaGallery.new()
 	add_child(gallery)
 	gallery.build(venue, high_quality)
@@ -152,6 +154,7 @@ func _corner(x: int, z: int) -> void:
 	for i in 15:
 		var at := Vector3((i - 7) * 0.32, 0.73, 0)
 		Metal.box(rail, Vector3(0.13, 0.045, 0.31), at, _strip).rotation.y = signi(i - 7) * 0.5
+	Metal.batch_boxes(rail)
 
 
 # Two mooring piers narrow the central crossing even with floor rams off.
@@ -171,6 +174,7 @@ func _pier(sign_z: int) -> void:
 	for i in 10:
 		Metal.box(pier, Vector3(0.13, 0.04, 1.9), Vector3(i * 0.24 - 1.08, 1, 0), _steel)
 		Metal.box(pier, Vector3(0.21, 0.6, 0.04), Vector3(i * 0.44 - 1.98, 0.48, -1.6), _warning).rotation.z = -0.45
+	Metal.batch_boxes(pier)
 
 
 func _lighting() -> void:

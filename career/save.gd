@@ -43,53 +43,53 @@ func read_team() -> Dictionary:
 	for file in [path, mirror]:
 		_copies[file] = null
 		if DirAccess.dir_exists_absolute(file):
-			return _block("Save path is a folder. Check permissions.")
+			return _block(L10n.t("Save path is a folder. Check permissions."))
 		if not FileAccess.file_exists(file):
 			continue
 		var raw := _read(file)
 		if raw.is_empty() and FileAccess.get_size(file) != 0:
-			return _block("File inaccessible or too large. Check both copies.")
+			return _block(L10n.t("File inaccessible or too large. Check both copies."))
 		_copies[file] = raw
 		if file == mirror and source == path and raw == _copies[path]:
 			continue
 		var data := _unpack(raw)
 		if _newer(data):
-			return _block("Newer save. Open this slot in a newer build.")
+			return _block(L10n.t("Newer save. Open this slot in a newer build."))
 		if not valid(data):
 			continue
 		if data.slot != slot:
-			return _block("Wrong slot. Return these files to their original slot.")
+			return _block(L10n.t("Wrong slot. Return these files to their original slot."))
 		if not snapshot.is_empty() and (snapshot.name != data.name or (data.revision == snapshot.revision and data != snapshot)):
-			return _block("Copies disagree. Restore the intended save.")
+			return _block(L10n.t("Copies disagree. Restore the intended save."))
 		if snapshot.is_empty() or data.revision > snapshot.revision:
 			snapshot = data
 			source = file
 	if source == mirror:
-		warning = "Recovered from backup. The next save will restore the primary file."
+		warning = L10n.t("Recovered from backup. The next save will restore the primary file.")
 	elif source == path and _copies[path] != _copies[mirror]:
-		warning = "Backup missing or stale. The next save will restore it."
+		warning = L10n.t("Backup missing or stale. The next save will restore it.")
 	elif source.is_empty() and (_copies[path] != null or _copies[mirror] != null):
-		return _block("Unreadable career. Restore or move both files.")
+		return _block(L10n.t("Unreadable career. Restore or move both files."))
 	return snapshot.duplicate(true)
 
 
 func _block(message: String) -> Dictionary:
 	blocked = true
 	snapshot = {}
-	warning = message + " Files unchanged."
+	warning = message + L10n.t(" Files unchanged.")
 	return {}
 
 
 func commit(data: Dictionary) -> bool:
 	if blocked or data.get("slot") != slot or data.get("revision") != snapshot.get("revision", 0) or not _unchanged():
-		warning = "Save changed or inaccessible. Reopen Career before continuing."
+		warning = L10n.t("Save changed or inaccessible. Reopen Career before continuing.")
 		return false
 	var next := data.duplicate(true)
 	next.revision += 1
 	var body := JSON.stringify(next)
 	var raw := JSON.stringify({"body": body, "checksum": body.sha256_text()})
 	if raw.to_utf8_buffer().size() > MAX_BYTES or decode(raw) != next or not _replace(path, raw):
-		warning = "Save failed. Check free space and permissions, then retry."
+		warning = L10n.t("Save failed. Check free space and permissions, then retry.")
 		return false
 	_copies[path] = raw
 	data.revision = next.revision
@@ -98,7 +98,7 @@ func commit(data: Dictionary) -> bool:
 	if _replace(mirror, raw):
 		_copies[mirror] = raw
 	else:
-		warning = "Saved, but could not update the backup."
+		warning = L10n.t("Saved, but could not update the backup.")
 	return true
 
 

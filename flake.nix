@@ -36,7 +36,9 @@
       devShells = forSystems (linux ++ [ "aarch64-darwin" ]) (
         { pkgs, godot, ... }:
         {
-          default = pkgs.mkShellNoCC { packages = [ godot ]; };
+          # tools/release.py uses the pinned editor and an independently verified
+          # official template archive, never the store-linked Linux template.
+          default = pkgs.mkShellNoCC { packages = [ godot pkgs.python3 ]; };
         }
       );
 
@@ -65,7 +67,7 @@
             platform="Linux"
             export_filter="all_resources"
             include_filter=""
-            exclude_filter="tests/*"
+            exclude_filter="tests/*,tools/*"
 
             [preset.0.options]
             binary_format/architecture="${pkgs.stdenv.hostPlatform.linuxArch}"
@@ -75,9 +77,13 @@
             mkdir -p "$out/bin" "$out/libexec"
             # Godot can log errors even when it exits successfully.
             set -o pipefail
+            godot --headless --editor --path . --quit 2>&1 | tee "$TMPDIR/import.log"
             godot --headless --export-release Linux "$out/libexec/rob-fighting" 2>&1 | tee "$TMPDIR/export.log"
-            if grep -q 'ERROR:' "$TMPDIR/export.log"; then exit 1; fi
             ln -s ../libexec/rob-fighting "$out/bin/rob-fighting"
+            cd "$TMPDIR"
+            "$out/bin/rob-fighting" --headless --verbose --quit-after 45 2>&1 | tee smoke.log
+            if grep -q 'ERROR:' import.log export.log smoke.log; then exit 1; fi
+            grep -F "Completed load for: 'res://core/main_menu.tscn'" smoke.log
           '';
         }
       );

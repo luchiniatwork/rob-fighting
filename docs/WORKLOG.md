@@ -253,3 +253,22 @@ machine paths outside the repository. See the [roadmap](../ROADMAP.md) for accep
   after 133 ms, the next 380 ms were silent on pause, replay, forfeit, exit and return to the menus.
 - These are software mixer captures, not a listening test. Original field recordings, speaker and
   headphone checks, and human assessment of announcer clarity remain open.
+
+## Phase 13 — Desktop controls, localization and packaging
+
+- Added keyboard and gamepad remapping, display confirmation, English and Spanish UI and ring calls.
+  Settings v4 reads versions 1–3. Checked conflicting inputs, device isolation, cancellation, reset,
+  window resizing, focus, replay and a localized official forfeit without changes to other profiles.
+- All 38 isolated suites passed with pinned Nix and official Godot 4.8 on Linux x86-64. The integrated
+  rendered controls and Spanish suites passed 56 and 108 checks at 1024×768 and 960×540 respectively.
+  Xvfb, Mesa llvmpipe, dummy audio and injected inputs do not verify physical devices or fullscreen.
+- Batched arena boxes by parent and material. Sampled draw calls fell in all six venue/preset pairs at
+  1280×720. Frame times varied: low Switchyard improved from 62.39 to 51.74 ms per frame, but low
+  Foundry rose from 34.62 to 52.26 ms. These are software observations, not a native speed claim.
+- Built Linux x86-64, Windows x86-64 and universal macOS ZIPs with `tools/release.py`. Verified the
+  archive checksums, executable formats and 178 resources per pack. The Linux package started in a
+  sandbox without the editor, source tree, network or Nix store. A separate Xvfb package run exercised
+  rebinding, Spanish, shared-keyboard play and a career reload.
+- Open: native Windows and macOS launch, fullscreen transitions, real controllers, native GPU timings
+  and listening tests. Windows is unsigned. macOS has only an ad-hoc signature, not notarization.
+  See [desktop release checks](DESKTOP.md#native-smoke-and-manual-release-gates).

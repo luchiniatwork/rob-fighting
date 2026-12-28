@@ -1,7 +1,7 @@
 # Local audio takes
 
 The game ships with original procedural audio, including a formant-synthesized
-English ring voice. No field recordings or speech service are required.
+ring voice in English and Spanish. No field recordings or speech service are required.
 To use your own recordings, close the game and put WAV files under
 `user://audio/` (on Linux, normally
 `~/.local/share/godot/app_userdata/Rob Fighting/audio/`). Restart to reload.
@@ -23,7 +23,8 @@ ffmpeg -i my-take.wav -map_metadata -1 -fflags +bitexact -ac 1 -ar 24000 -c:a pc
   a shorter take leaves the rest procedural. The loop seam crossfades.
 - **Speech:** `fight.wav` (“Fight!”), `ko.wav` (“K.O.!”), `draw.wav` (“Draw!”),
   `time.wav` (“Time!”) and `win.wav` (“Win!”) replace individual synthetic
-  calls. Keep them brief. One announcer speaks at a time.
+  calls. Prefix Spanish takes with `es_`, for example `es_fight.wav`.
+  Keep them brief. One announcer speaks at a time.
 - **Music:** two generated, synchronized rhythmic layers; no samples needed.
 
 Set **Settings & controls → Sound mix** independently for each channel.
