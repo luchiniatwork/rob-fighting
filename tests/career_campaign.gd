@@ -53,6 +53,7 @@ func _run() -> void:
 		_click(host.view.buttons.fight)
 		bout = host.bout
 		await _drive_round()
+		print("New season   /   ", host.club.state.last.headline, " vs Zipline after ", bout.report.elapsed)
 		_tap(KEY_ESCAPE)
 		await _wait(4)
 		_check(host.club.team().step == 1 and host.club.state.teams.heavyweight.cups == 1, "drive the original plan in a new qualifier after the world title")
@@ -122,9 +123,12 @@ func _season() -> void:
 		bout = host.bout
 		var rival := host.club.rival_id()
 		var rules: Dictionary = CareerTour.CLASSES[host.club.state.division]
+		var rival_build: Dictionary = host.club.team().rivals[rival]
+		var scouted := RobotAssembly.build(host.club.rival_plan())
 		_check(bout.venue == rules.venue and bout.drums == rules.get("drums", false)
-			and bout.hazards == rules.get("rams", false) and bout.tactic == CareerTour.RIVALS[rival].get("tactic", ArenaDriver.Tactic.PRESS),
-			"scouted settings vs " + rival)
+			and bout.hazards == rules.get("rams", false) and bout.tactic == CareerTour.RIVALS[rival].get("tactic", ArenaDriver.Tactic.PRESS)
+			and bout.reply == rival_build.reply and bout.tactic == rival_build.tactic
+			and is_equal_approx(bout.fighters[1].spec.top_speed, scouted.top_speed), "scouted settings vs " + rival)
 		await _drive_round()
 		print("%s: %s vs %s after %.2fs   /   %s" % [host.club.state.division, host.club.state.last.headline,
 			rival, bout.report.elapsed, host.club.state.last.news])
@@ -193,7 +197,9 @@ func _drive_round() -> void:
 		await _wait(10)
 		_key(KEY_W)
 		# Catch the drum before it rides up the blade. Let the lower wedge close further.
-		await _wait(34 if rival == "etch" else 40)
+		# Refitted drums run shorter gearing; time the catch for the actual approach.
+		var tuned := not host.club.rival_plan().tuning.is_empty()
+		await _wait((36 if tuned else 34) if rival == "etch" else 40)
 		_tap(KEY_SPACE)
 		await _wait(7)
 		_key(KEY_W, false)
@@ -212,12 +218,13 @@ func _drive_round() -> void:
 	else:
 		# Let the rival commit before closing. On a mirror match, wind
 		# up the saws immediately rather than meeting a full-speed pair cold.
+		var refitted := not host.club.rival_plan().tuning.is_empty()
 		var delay: Dictionary = {
-			"antweight": {"zip": 6},
-			"beetleweight": {"latch": 8, "shear": 16},
+			"antweight": {"zip": 10, "tilt": 12 if bout.fighters[0].spec.weapon == &"saw" else 0},
+			"beetleweight": {"latch": 8, "shear": 12 if refitted else 16},
 			"featherweight": {"hoist": 6},
-			"lightweight": {"hoist": 4, "twin": 16, "chisel": 12},
-			"middleweight": {"morse": 6, "ballast": 6},
+			"lightweight": {"hoist": 4, "twin": 16, "chisel": 12, "torch": 4 if refitted else 0},
+			"middleweight": {"morse": 6, "ballast": 12 if refitted else 6},
 			"heavyweight": {"arc": 6, "ballast": 16, "crown": 16, "punch": 12},
 		}
 		await _wait(delay.get(division, {}).get(rival, 0))

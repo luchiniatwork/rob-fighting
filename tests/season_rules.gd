@@ -92,18 +92,38 @@ func _migration() -> void:
 	var legacy := {"version": 1, "revision": 33, "name": "Sparrow", "cash": 993, "rep": 130,
 		"bouts": 12, "division": "beetleweight", "teams": {}, "cooldown": {"yard": 1}, "renew": "",
 		"deal": {"id": "rotor", "played": 2, "met": 1}, "pending": {}, "last": {}}
+	var expanded := {}
 	for id in ["antweight", "beetleweight"]:
+		# Freeze the v1 schedule: one win per idle rival by parity, every
+		# player bout won. Do not run today's simulation to create old data.
 		var team := CareerTour.new_season(id)
-		for i in 6:
-			CareerTour.advance(id, team, 0)
+		if id == "antweight":
+			team.plan.display_name = "My old machine"
+		var field := CareerTour.field(id, 1)
+		team.step = 6
+		team.cups = 1
+		team.league = [0, 0, 0]
+		team.records.team = [6, 0, 0]
+		team.records[field[0]] = [0, 1, 0]
+		team.records[field[1]] = [1, 3, 0]
+		team.records[field[2]] = [1, 3, 0]
+		team.records[field[3]] = [1, 2, 0]
 		for part in team.plan.parts:
 			team.stock.append({"part": part.definition, "hp": 86})
-		legacy.teams[id] = team
-	legacy.teams.antweight.plan.display_name = "My old machine"
+		legacy.teams[id] = team.duplicate(true)
+		for key in ["rivals", "fixtures", "format", "invite"]:
+			legacy.teams[id].erase(key)
+		team.fixtures = [
+			{"pair": [field[2], field[3]], "winner": 0, "ratings": [1, 0]},
+			{"pair": [field[1], field[3]], "winner": 1, "ratings": [0, 1]},
+			{"pair": [field[1], field[2]], "winner": 0, "ratings": [1, 0]}]
+		expanded[id] = team
 	var raw := _encode(legacy)
 	var earlier := legacy.duplicate(true)
 	earlier.teams.beetleweight.cups = 0
-	_check(CareerSave.decode(_encode(earlier)).teams == earlier.teams, "no unearned promotion on a prior save")
+	var expected_earlier := expanded.duplicate(true)
+	expected_earlier.beetleweight.cups = 0
+	_check(CareerSave.decode(_encode(earlier)).teams == expected_earlier, "no unearned promotion on a prior save")
 	var registered := legacy.duplicate(true)
 	var returning: Dictionary = registered.teams.beetleweight
 	returning.season += 1
@@ -115,7 +135,7 @@ func _migration() -> void:
 	registered.pending.rival = "nobody"
 	_check(CareerSave.decode(_encode(registered)).is_empty(), "never migrate a forged registration")
 	var bad := legacy.duplicate(true)
-	bad.version = CareerSave.VERSION
+	bad.version = 2
 	_check(CareerSave.decode(_encode(bad)).is_empty(), "a missing division in version 2 is corruption, not migration")
 	bad = legacy.duplicate(true)
 	bad.teams.antweight.cups = 0
@@ -133,6 +153,12 @@ func _migration() -> void:
 	club.resume()
 	var expected := legacy.duplicate(true)
 	expected.version = CareerSave.VERSION
+	expected.slot = 1
+	expected.partner = {}
+	expected.extension = ""
+	expected.development = {"projects": [], "staff": "", "made": 0}
+	expected.badges = []
+	expected.teams = expanded
 	expected.teams.featherweight = CareerTour.new_season("featherweight")
 	_check(club.state == expected and CareerSave._read(CareerSave.PATH) == raw,
 		"exact legacy records, stock, plan, deal and balance plus one unlocked garage; no write on load")

@@ -4,9 +4,17 @@ extends RefCounted
 ## committed snapshot. No nodes, controls, physics objects or reports are saved.
 const START := 925
 const LOAN_FEE := 400
-var store := CareerSave.new()
+var store: CareerSave
 var state := {}
 var interrupted := false
+
+
+func _init(slot := 1) -> void:
+	store = CareerSave.new(slot)
+
+
+func receipt_id() -> int:
+	return CareerSave.ticket(store.slot, state.revision)
 
 
 func resume() -> void:
@@ -21,9 +29,10 @@ func create(title: String) -> bool:
 	if not state.is_empty() or store.blocked or title.is_empty() or title.length() > 22:
 		return false
 	var first: String = CareerTour.CLASSES.keys().front()
-	state = {"version": CareerSave.VERSION, "revision": 0, "name": title, "cash": START,
+	state = {"version": CareerSave.VERSION, "slot": store.slot, "revision": 0, "name": title, "cash": START,
 		"rep": 0, "bouts": 0, "division": first, "teams": {first: CareerTour.new_season(first)},
-		"deal": {}, "renew": "", "cooldown": {}, "last": {}, "pending": {}}
+		"deal": {}, "renew": "", "partner": {}, "extension": "", "badges": [], "cooldown": {},
+		"development": CareerDevelopment.initial(), "last": {}, "pending": {}}
 	return _commit()
 
 
@@ -39,7 +48,10 @@ func team() -> Dictionary:
 
 
 func brands() -> Array:
-	return [state.deal.id] if not state.deal.is_empty() else []
+	var ids := []
+	for deal in CareerDeals.active(state):
+		ids.append(deal.id)
+	return ids
 
 
 func plan() -> RobotBlueprint:
@@ -51,7 +63,7 @@ func plan() -> RobotBlueprint:
 
 
 func quote() -> Dictionary:
-	return CareerGarage.quote(state.division, team())
+	return CareerGarage.quote(state.division, team(), state.development.staff)
 
 
 func idle() -> bool:
@@ -77,14 +89,24 @@ func switch_to(division: String) -> bool:
 func next_season() -> bool:
 	if not idle() or team().step != CareerTour.CLOSED:
 		return false
-	team().season += 1
-	team().step = 0
-	team().league = []
+	CareerTour.restart(team())
 	return _commit()
 
 
-func sign(id: String, performance := false) -> bool:
-	return idle() and CareerDeals.sign(state, id, performance) and _commit()
+func sign(id: String, performance := false, counter := false) -> bool:
+	return idle() and CareerDeals.sign(state, id, performance, counter) and _commit()
+
+
+func fund(id: String) -> bool:
+	return idle() and CareerDevelopment.fund(state, id) and _commit()
+
+
+func manufacture(id: String) -> bool:
+	return idle() and CareerDevelopment.make(state, team(), id) and _commit()
+
+
+func upgrade() -> bool:
+	return idle() and CareerDevelopment.upgrade(state, team(), quote()) and _commit()
 
 
 func buy(id: String) -> bool:
@@ -120,6 +142,8 @@ func service_plan() -> bool:
 
 
 func rival_id() -> String:
+	if not state.pending.is_empty():
+		return state.pending.rival
 	return CareerTour.opponent(state.division, team(), team().step)
 
 
@@ -134,25 +158,28 @@ func rival_record() -> Array[int]:
 
 
 func rival_plan() -> RobotBlueprint:
-	var rival: Dictionary = CareerTour.RIVALS[rival_id()]
-	var draft := CareerTour.kit(rival.kit, state.division)
-	draft.display_name = rival.name
-	return draft
+	return RobotBlueprint.from_dict(team().rivals[rival_id()].plan)
 
 
-func register() -> int:
-	if not idle() or team().step == CareerTour.CLOSED:
+func register(invitation := false) -> int:
+	if not idle() or (not CareerTour.invited(state) if invitation else team().step == CareerTour.CLOSED):
 		return 0
 	var invoice := quote()
 	if not invoice.error.is_empty():
 		return 0
 	# Plan, opponent, serials and contract are now frozen until settlement.
-	state.pending = {"id": state.revision + 1, "rival": rival_id(), "serials": invoice.serials}
+	var rival := CareerTour.guest(state.division, team()) if invitation else rival_id()
+	state.pending = {"id": receipt_id() + 1, "rival": rival, "serials": invoice.serials}
+	if invitation:
+		state.pending.event = CareerTour.event_id(state.division, team())
 	return state.pending.id if _commit() else 0
 
 
 func settle(id: int, report: Dictionary) -> bool:
-	if not _registered(id) or not _valid_report(report) or not CareerGarage.valid_damage(plan(), report.damage[0]):
+	if not _registered(id):
+		return false
+	var event: Dictionary = TourBook.EVENTS.get(state.pending.get("event", ""), {})
+	if not _valid_report(report, event) or not CareerGarage.valid_damage(plan(), report.damage[0]):
 		return false
 	return _result(report.winner, report.method, report.damage[0], report)
 
@@ -167,7 +194,7 @@ func _registered(id: int) -> bool:
 	return id > 0 and not state.is_empty() and state.pending.get("id") == id
 
 
-static func _valid_report(report: Dictionary) -> bool:
+static func _valid_report(report: Dictionary, event := {}) -> bool:
 	if report.get("local_versus") != false or not report.get("winner") is int \
 			or not report.get("damage") is Array or report.damage.size() != 2 or not report.damage[0] is Dictionary \
 			or not report.get("metrics") is Array or report.metrics.size() != 2 or not report.metrics[0] is Dictionary \
@@ -176,9 +203,17 @@ static func _valid_report(report: Dictionary) -> bool:
 	var control: Variant = report.metrics[0].get("control_s", 0.0)
 	if not (control is int or control is float) or not is_finite(control) or control < 0:
 		return false
-	if report.get("method") == "double_ko":
-		return report.winner == -1
-	return report.get("method") in ["ko", "decision"] and report.winner in [0, 1]
+	var objective: int = event.get("objective", CombatMatch.Objective.STANDARD)
+	if report.get("objective", CombatMatch.Objective.STANDARD) != objective:
+		return false
+	match report.get("method"):
+		"double_ko": return report.winner == -1
+		"trade": return objective == CombatMatch.Objective.FIRST_DAMAGE and report.winner == -1
+		"first_damage": return objective == CombatMatch.Objective.FIRST_DAMAGE and report.winner in [0, 1]
+		"king": return objective == CombatMatch.Objective.KING and report.winner in [0, 1]
+		"pit_ko": return event.get("pits", false) and report.winner in [0, 1]
+		"ko", "decision": return report.winner in [0, 1]
+	return false
 
 
 func _result(winner: int, method: String, damage: Dictionary, report: Dictionary) -> bool:
@@ -186,18 +221,28 @@ func _result(winner: int, method: String, damage: Dictionary, report: Dictionary
 	var rules: Dictionary = CareerTour.CLASSES[division]
 	var step: int = team().step
 	var retired := method == "forfeit"
-	var wear := CareerGarage.wear(team(), state.pending.serials, damage, retired)
+	var wear := CareerGarage.wear(team(), state.pending.serials, damage, retired, state.development.staff)
+	if not retired:
+		state.development.made = 0
 	var deal := CareerDeals.settle(state, plan(), report)
 	var attacks: int = 0 if retired else report.metrics[0].attacks
-	var title := step == 5 and winner == 0
+	var event: Dictionary = TourBook.EVENTS.get(state.pending.get("event", ""), {})
+	var title := event.is_empty() and step == 5 and winner == 0
 	var bonus := 0
-	var prize: int = rules.purse if winner == 0 else 65
+	var prize: int = event.get("purse", rules.purse) if winner == 0 else 65
 	if retired:
 		prize = 0
 	var change := 8 if winner == 0 else (-2 if winner == 1 else 1)
 	change = maxi(change, -state.rep)
-	var fixture := "%s   /   %s   vs   %s" % [division.capitalize(), CareerTour.STAGES[step], CareerTour.RIVALS[state.pending.rival].name]
-	var news := CareerTour.advance(division, team(), winner)
+	var rival: String = state.pending.rival
+	var fixture := "%s   /   %s   vs   %s" % [division.capitalize(), event.get("name", CareerTour.STAGES[step]), CareerTour.RIVALS[rival].name]
+	var news: String
+	if event.is_empty():
+		news = CareerTour.advance(division, team(), winner)
+	else:
+		team().invite = {"event": state.pending.event, "rival": rival, "winner": winner}
+		CareerRivals.refit(team().rivals[rival], winner == 0, true)
+		news = "Invitation complete. Cup unchanged. %s changed setup and tactics." % CareerTour.RIVALS[rival].name
 	if title:
 		change += 20
 		prize += 350
@@ -224,7 +269,7 @@ func _result(winner: int, method: String, damage: Dictionary, report: Dictionary
 # Exhibitions have no entry lock or interruption penalty. Tying a receipt to
 # the starting revision prevents a repeated finished signal from paying twice.
 func exhibition(revision: int, report: Dictionary) -> bool:
-	if not idle() or revision != state.revision or not _valid_report(report):
+	if not idle() or revision != receipt_id() or not _valid_report(report):
 		return false
 	state.cash += LOAN_FEE
 	state.last = {"headline": "Loaner exhibition", "fixture": "Guest drive   /   Foundry",

@@ -20,7 +20,7 @@ func _ready() -> void:
 	ui.label(panel, "OFFICIAL BOUT    /    PAUSED", WorkshopView.MINT)
 	ui.label(panel, "Leave the arena?", WorkshopView.TEXT, 27)
 	ui.label(panel, "Forfeit: a loss, no payout and a missed sponsor target.")
-	ui.label(panel, "Keep battle damage plus 10% wear instead of 2%.", WorkshopView.AMBER)
+	ui.label(panel, "Keep battle damage plus 10% wear, even with seals.", WorkshopView.AMBER)
 	ui.button(panel, "Resume fight", "resume", "", true, true).grab_focus()
 	ui.button(panel, "Forfeit bout", "forfeit")
 	ui.label(panel, "Esc / B   Resume     ·     Closing the game forfeits.", WorkshopView.MUTED)

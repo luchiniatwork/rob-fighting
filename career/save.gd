@@ -1,8 +1,10 @@
 class_name CareerSave
 extends RefCounted
-## One team, separate from the five sandbox slots. A successful rename is the
-## commit point. Mirror the same revision, not the previous bout, for recovery.
-const VERSION := 2
+## A successful primary rename commits one team. Mirror the same revision.
+## Previewing a slot never consumes an interrupted entry or writes a file.
+const VERSION := 3
+const SLOTS := 3
+const REVISION_LIMIT := 1000000000
 const LEGACY_CLASSES := ["antweight", "beetleweight"]
 const PATH := "user://career.json"
 const MIRROR := "user://career.backup.json"
@@ -10,65 +12,110 @@ const MAX_BYTES := 2000000
 var snapshot := {}
 var warning := ""
 var blocked := false
-var _source := ""
-var _recovering_from := ""
+var slot: int
+var path: String
+var mirror: String
+var _copies := {}
+
+
+func _init(number := 1) -> void:
+	slot = number
+	if number < 1 or number > SLOTS:
+		blocked = true
+		return
+	path = PATH if number == 1 else "user://career_%d.json" % number
+	mirror = MIRROR if number == 1 else "user://career_%d.backup.json" % number
+	_copies = {path: null, mirror: null}
+
+
+static func ticket(number: int, revision: int) -> int:
+	# Preserve existing slot one's pending IDs, including v1 registrations.
+	return (number - 1) * REVISION_LIMIT + revision
 
 
 func read_team() -> Dictionary:
 	snapshot = {}
 	warning = ""
-	blocked = false
-	_source = ""
-	_recovering_from = ""
-	for path in [PATH, MIRROR]:
-		if not FileAccess.file_exists(path):
+	blocked = path.is_empty()
+	if blocked:
+		return {}
+	var source := ""
+	for file in [path, mirror]:
+		_copies[file] = null
+		if DirAccess.dir_exists_absolute(file):
+			return _block("Save path is a folder. Check permissions.")
+		if not FileAccess.file_exists(file):
 			continue
-		var raw := _read(path)
+		var raw := _read(file)
+		if raw.is_empty() and FileAccess.get_size(file) != 0:
+			return _block("File inaccessible or too large. Check both copies.")
+		_copies[file] = raw
+		if file == mirror and source == path and raw == _copies[path]:
+			continue
 		var data := _unpack(raw)
-		if data.get("version") is int and data.version > VERSION:
-			blocked = true
-			warning = "This career uses a newer save version. Open it in a newer build. Files unchanged."
-			return {}
-		if valid(data):
+		if _newer(data):
+			return _block("Newer save. Open this slot in a newer build.")
+		if not valid(data):
+			continue
+		if data.slot != slot:
+			return _block("Wrong slot. Return these files to their original slot.")
+		if not snapshot.is_empty() and (snapshot.name != data.name or (data.revision == snapshot.revision and data != snapshot)):
+			return _block("Copies disagree. Restore the intended save.")
+		if snapshot.is_empty() or data.revision > snapshot.revision:
 			snapshot = data
-			_source = raw
-			if path == MIRROR:
-				warning = "Recovered from backup. The next save will restore the primary file."
-			return snapshot.duplicate(true)
-		if path == PATH:
-			_recovering_from = raw
-	if FileAccess.file_exists(PATH) or FileAccess.file_exists(MIRROR):
-		blocked = true
-		warning = "Unreadable career. No files changed. Restore or move both career files before creating a team."
+			source = file
+	if source == mirror:
+		warning = "Recovered from backup. The next save will restore the primary file."
+	elif source == path and _copies[path] != _copies[mirror]:
+		warning = "Backup missing or stale. The next save will restore it."
+	elif source.is_empty() and (_copies[path] != null or _copies[mirror] != null):
+		return _block("Unreadable career. Restore or move both files.")
+	return snapshot.duplicate(true)
+
+
+func _block(message: String) -> Dictionary:
+	blocked = true
+	snapshot = {}
+	warning = message + " Files unchanged."
 	return {}
 
 
 func commit(data: Dictionary) -> bool:
-	if blocked or not _unchanged():
+	if blocked or data.get("slot") != slot or data.get("revision") != snapshot.get("revision", 0) or not _unchanged():
 		warning = "Save changed or inaccessible. Reopen Career before continuing."
 		return false
-	data.revision += 1
-	var body := JSON.stringify(data)
+	var next := data.duplicate(true)
+	next.revision += 1
+	var body := JSON.stringify(next)
 	var raw := JSON.stringify({"body": body, "checksum": body.sha256_text()})
-	if raw.length() > MAX_BYTES or decode(raw) != data or not _replace(PATH, raw):
+	if raw.to_utf8_buffer().size() > MAX_BYTES or decode(raw) != next or not _replace(path, raw):
 		warning = "Save failed. Check free space and permissions, then retry."
 		return false
-	_source = raw
-	_recovering_from = ""
-	snapshot = data.duplicate(true)
-	warning = "" if _replace(MIRROR, raw) else "Saved, but could not update the backup."
+	_copies[path] = raw
+	data.revision = next.revision
+	snapshot = next
+	warning = ""
+	if _replace(mirror, raw):
+		_copies[mirror] = raw
+	else:
+		warning = "Saved, but could not update the backup."
 	return true
 
 
 func _unchanged() -> bool:
-	if _source.is_empty():
-		return not FileAccess.file_exists(PATH) and not FileAccess.file_exists(MIRROR)
-	var primary := _read(PATH)
-	return primary == _source or (primary == _recovering_from and _read(MIRROR) == _source)
+	for file in _copies:
+		if DirAccess.dir_exists_absolute(file) or FileAccess.file_exists(file) != (_copies[file] != null):
+			return false
+		if _copies[file] != null and _read(file) != _copies[file]:
+			return false
+	return true
 
 
 static func _replace(path: String, raw: String) -> bool:
 	var temp := path + ".tmp"
+	var folder := DirAccess.open(temp.get_base_dir())
+	if not folder or folder.is_link(temp.get_file()):
+		return false
 	var file := FileAccess.open(temp, FileAccess.WRITE)
 	if file == null:
 		return false
@@ -100,19 +147,50 @@ static func _unpack(raw: String) -> Dictionary:
 	var body: Variant = json.data.get("body")
 	if not body is String or body.sha256_text() != json.data.get("checksum"):
 		return {}
-	if json.parse(body) != OK or not json.data is Dictionary or not _integers(json.data):
+	if json.parse(body) != OK or not json.data is Dictionary:
 		return {}
 	var data: Dictionary = json.data
+	if _newer(data):
+		return {"version": VERSION + 1}
+	if not _integers(data):
+		return {}
 	# Validate the entire old ladder (including registration) before extending
 	# it. Never infer legacy from missing teams in a damaged current save.
-	# Keep _source byte-exact; the next normal transaction persists version 2.
-	if data.get("version") == 1:
-		if not _valid(data, 1, LEGACY_CLASSES):
+	if data.get("version") in [1, 2]:
+		if data.get("slot", 1) != 1:
 			return {}
-		if data.teams.has("beetleweight") and data.teams.beetleweight.cups > 0:
+		data.partner = {}
+		data.extension = ""
+		data.development = CareerDevelopment.initial()
+		data.badges = [] if data.get("renew", "") == "" else [data.renew]
+		var classes: Array = LEGACY_CLASSES if data.version == 1 else CareerTour.CLASSES.keys()
+		if not _valid(data, data.version, classes):
+			return {}
+		if data.version == 1 and data.teams.has("beetleweight") and data.teams.beetleweight.cups > 0:
 			data.teams.featherweight = CareerTour.new_season("featherweight")
+		data.slot = 1
 		data.version = VERSION
 	return data
+
+
+static func _future(value: Variant, supported: int) -> bool:
+	return (value is int or value is float) and value > supported
+
+
+static func _newer(data: Dictionary) -> bool:
+	if _future(data.get("version"), VERSION):
+		return true
+	if data.get("teams") is Dictionary:
+		for team in data.teams.values():
+			if not team is Dictionary:
+				continue
+			if team.get("plan") is Dictionary and _future(team.plan.get("version"), RobotBlueprint.VERSION):
+				return true
+			if team.get("rivals") is Dictionary:
+				for rival in team.rivals.values():
+					if rival is Dictionary and rival.get("plan") is Dictionary and _future(rival.plan.get("version"), RobotBlueprint.VERSION):
+						return true
+	return false
 
 
 # JSON parses numbers as floats. Career data uses whole percentages and
@@ -137,7 +215,7 @@ static func _number(value: Variant, low := 0, high := 1000000000) -> bool:
 
 
 static func valid(data: Dictionary) -> bool:
-	return _valid(data, VERSION, CareerTour.CLASSES.keys())
+	return _number(data.get("slot"), 1, SLOTS) and _valid(data, VERSION, CareerTour.CLASSES.keys())
 
 
 static func _valid(data: Dictionary, version: int, classes: Array) -> bool:
@@ -146,12 +224,22 @@ static func _valid(data: Dictionary, version: int, classes: Array) -> bool:
 			or not _number(data.get("cash")) or not _number(data.get("rep")) or not _number(data.get("bouts")) \
 			or not data.get("teams") is Dictionary or data.get("division") not in data.teams:
 		return false
+	if not CareerDevelopment.valid(data.get("development")):
+		return false
 	var unlocked := true
 	for division in classes:
 		if unlocked != data.teams.has(division):
 			return false
 		if unlocked:
 			if not _valid_team(division, data.teams[division]):
+				return false
+			if "seals" not in data.development.projects:
+				for item in data.teams[division].stock:
+					if item.get("sealed", false):
+						return false
+			if version < VERSION:
+				CareerTour.migrate(division, data.teams[division])
+			elif not CareerTour.valid_season(division, data.teams[division]):
 				return false
 			unlocked = data.teams[division].cups > 0
 	for division in data.teams:
@@ -166,9 +254,14 @@ static func _valid(data: Dictionary, version: int, classes: Array) -> bool:
 		return true
 	var team: Dictionary = data.teams[data.division]
 	var quote := CareerGarage.quote(data.division, team)
-	return team.step < CareerTour.CLOSED and quote.error.is_empty() \
-		and data.pending.get("id") == data.revision and data.pending.get("serials") == quote.serials \
-		and data.pending.get("rival") == CareerTour.opponent(data.division, team, team.step)
+	if not quote.error.is_empty() or data.pending.get("serials") != quote.serials \
+			or data.pending.get("id") != ticket(data.get("slot", 1), data.revision):
+		return false
+	if data.pending.has("event"):
+		return version == VERSION and CareerTour.invited(data) \
+			and data.pending.event == CareerTour.event_id(data.division, team) \
+			and data.pending.get("rival") == CareerTour.guest(data.division, team)
+	return team.step < CareerTour.CLOSED and data.pending.get("rival") == CareerTour.opponent(data.division, team, team.step)
 
 
 static func _valid_team(division: String, team: Variant) -> bool:
@@ -194,6 +287,8 @@ static func _valid_team(division: String, team: Variant) -> bool:
 	for item in team.stock:
 		if not item is Dictionary or item.get("part") not in PartCatalog.PARTS or not _number(item.get("hp"), 0, 100):
 			return false
+		if not item.get("sealed", false) is bool:
+			return false
 		counts[item.part] = counts.get(item.part, 0) + 1
 		if counts[item.part] > CareerGarage.MAX_PER_PART:
 			return false
@@ -201,20 +296,40 @@ static func _valid_team(division: String, team: Variant) -> bool:
 
 
 static func _valid_deal(data: Dictionary) -> bool:
-	if not data.get("deal") is Dictionary or not data.get("cooldown") is Dictionary \
-			or (data.get("renew") != "" and data.get("renew") not in CareerDeals.OFFERS):
+	if not data.get("cooldown") is Dictionary or not data.get("badges") is Array:
 		return false
+	for badge in data.badges:
+		if badge not in CareerDeals.OFFERS or data.badges.count(badge) > 1:
+			return false
 	for id in data.cooldown:
 		if id not in CareerDeals.OFFERS or not _number(data.cooldown[id], 1, CareerDeals.COOLDOWN):
 			return false
-	var deal: Dictionary = data.deal
-	if deal.is_empty():
-		return true
-	if deal.get("id") not in CareerDeals.OFFERS or data.renew != "" or deal.id in data.cooldown \
-			or not deal.get("performance", false) is bool:
-		return false
-	return _number(deal.get("played"), 0, CareerDeals.OFFERS[deal.id].term - 1) \
-		and _number(deal.get("met"), 0, deal.played)
+	var seen := []
+	var occupied := []
+	for seat in CareerDeals.SEATS:
+		var deal: Variant = data.get(seat)
+		var renew: Variant = data.get(CareerDeals.SEATS[seat])
+		if not deal is Dictionary or (renew != "" and renew not in CareerDeals.OFFERS):
+			return false
+		if deal.is_empty() and renew == "":
+			continue
+		var id: Variant = deal.get("id", renew)
+		if id not in CareerDeals.OFFERS or id in seen or id in data.cooldown:
+			return false
+		seen.append(id)
+		var sector := CareerDeals.sector(id)
+		if sector in occupied:
+			return false
+		occupied.append(sector)
+		if deal.is_empty():
+			if renew not in data.badges:
+				return false
+			continue
+		if renew != "" or not deal.get("performance", false) is bool \
+				or not _number(deal.get("played"), 0, CareerDeals.OFFERS[id].term - 1) \
+				or not _number(deal.get("met"), 0, deal.played):
+			return false
+	return true
 
 
 static func _valid_debrief(last: Variant) -> bool:

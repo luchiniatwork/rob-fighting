@@ -3,8 +3,8 @@
 Design intent: [game design](docs/DESIGN.md). Check results, fixes, and limitations: [work log](docs/WORKLOG.md).
 A checked box means the integrated game passed its check, not that someone started writing the code.
 
-**Phases 1–10 are integrated.** Next: career simulation and audio.
-Phases 11–13 are high priority, and 14 is optional. See the [implementation plan](docs/DESIGN.md#implementation-plan)
+**Phases 1–11 are integrated.** Next: audio and atmosphere.
+Phases 12–13 are high priority, and 14 is optional. See the [implementation plan](docs/DESIGN.md#implementation-plan)
 for the order of work, dependencies and design constraints.
 
 ## 1 — Combat prototype
@@ -119,10 +119,10 @@ Play a new format against AI and locally. Replay a hazard knockout without chang
 
 ## 11 — Career simulation and management
 
-- [ ] Simulate rival fixtures and let teams redesign their machines between events.
-- [ ] Add concurrent sponsorships, negotiations, exclusivity checks and opportunities tied to reputation.
-- [ ] Add research, manufacturing, upgrades, staff recruitment and workshop facilities.
-- [ ] Vary tournaments and season events. Support multiple independent career save slots.
+- [x] Simulate rival fixtures and let teams redesign their machines between events.
+- [x] Add concurrent sponsorships, negotiations, exclusivity checks and opportunities tied to reputation.
+- [x] Add research, manufacturing, upgrades, staff recruitment and workshop facilities.
+- [x] Vary tournaments and season events. Support multiple independent career save slots.
 
 **Exit:** Run two careers through different seasons. Reload without rerolling results, losing contract terms or
 mixing inventories. Verify sponsor conflicts, recovery from bankruptcy, promotion and an older save migration.

@@ -116,7 +116,61 @@ static func new_season(division: String) -> Dictionary:
 	for id in CLASSES[division].roster:
 		records[id] = [0, 0, 0]
 	return {"plan": kit(CLASSES[division].kit, division).to_dict(), "stock": [],
-		"season": 1, "step": 0, "league": [], "cups": 0, "records": records}
+		"season": 1, "step": 0, "league": [], "cups": 0, "records": records,
+		"fixtures": [], "rivals": CareerRivals.roster(division), "format": "league", "invite": {}}
+
+
+static func restart(team: Dictionary) -> void:
+	team.season += 1
+	team.step = 0
+	team.league = []
+	team.fixtures = []
+	team.invite = {}
+	team.format = "ladder" if team.season % 2 == 0 else "league"
+	for id in team.rivals:
+		var record: Array = team.records[id]
+		CareerRivals.refit(team.rivals[id], record[0] <= record[1], true)
+
+
+static func event_id(division: String, team: Dictionary) -> String:
+	return "ring" if (CLASSES.keys().find(division) + team.season) % 2 == 1 else "edge"
+
+
+static func invited(state: Dictionary) -> bool:
+	var team: Dictionary = state.teams[state.division]
+	var event: Dictionary = TourBook.EVENTS[event_id(state.division, team)]
+	return team.invite.is_empty() and state.rep >= event.rep
+
+
+static func guest(division: String, team: Dictionary) -> String:
+	# A bye for a reserve in the longer rosters; otherwise the gatekeeper.
+	var entrants := field(division, team.season)
+	for id in CLASSES[division].roster:
+		if id not in entrants:
+			return id
+	return entrants.front()
+
+
+static func valid_season(division: String, team: Dictionary) -> bool:
+	if team.get("format") not in ["league", "ladder"] or not team.get("invite") is Dictionary:
+		return false
+	if not team.invite.is_empty() and (team.invite.get("event") != event_id(division, team)
+			or team.invite.get("rival") != guest(division, team) or team.invite.get("winner") not in [-1, 0, 1]):
+		return false
+	return CareerRivals.valid(division, team)
+
+
+# Materialize the old standings exactly once. Older files awarded every idle
+# bout by parity. They never ran the current simulation or the ladder format.
+static func migrate(division: String, team: Dictionary) -> void:
+	team.rivals = CareerRivals.roster(division)
+	team.format = "league"
+	team.invite = {}
+	team.fixtures = []
+	for week in team.league.size():
+		var winner := int((team.season + week) % 2 == 0)
+		team.fixtures.append({"pair": side_fixture(division, team.season, week),
+			"ratings": [1 - winner, winner], "winner": winner})
 
 
 static func next_class(division: String) -> String:
@@ -134,13 +188,9 @@ static func field(division: String, season: int) -> Array:
 	return entrants
 
 
-# Each league week the two idle rivals meet as well. Rotation by season
-# makes the background fixtures deterministic across loads, not re-rollable.
 static func side_fixture(division: String, season: int, week: int) -> Array:
 	var pair := field(division, season).slice(1)
 	pair.remove_at(week)
-	if (season + week) % 2 == 0:
-		pair.reverse()
 	return pair
 
 
@@ -154,7 +204,9 @@ static func table(division: String, team: Dictionary) -> Array:
 		var winner: int = team.league[week]
 		points[PLAYER] += 1 if winner == -1 else 3 * int(winner == 0)
 		points[seeds[week + 1]] += 1 if winner == -1 else 3 * int(winner == 1)
-		points[side_fixture(division, team.season, week)[0]] += 3
+		var result: Dictionary = team.fixtures[week]
+		for side in 2:
+			points[result.pair[side]] += 1 if result.winner == -1 else 3 * int(result.winner == side)
 	var rows := []
 	for id in seeds:
 		rows.append({"id": id, "points": points[id], "seed": seeds.find(id)})
@@ -172,6 +224,8 @@ static func opponent(division: String, team: Dictionary, step: int) -> String:
 	for row in table(division, team):
 		if row.id != PLAYER:
 			rivals.append(row.id)
+	if team.format == "ladder":
+		return rivals[0] if step == 4 else field(division, team.season).front()
 	return rivals[1] if step == 4 else rivals[0]
 
 
@@ -181,15 +235,26 @@ static func advance(division: String, team: Dictionary, winner: int) -> String:
 	_record(team, PLAYER, rival, winner)
 	if step in [1, 2, 3]:
 		var pair := side_fixture(division, team.season, step - 1)
-		_record(team, pair[0], pair[1], 0)
+		var result := CareerRivals.simulate(team, pair)
+		team.fixtures.append(result)
+		_record(team, pair[0], pair[1], result.winner)
+		# The losing shop gets a pit stop before its next opponent.
+		if result.winner >= 0:
+			var loser: String = pair[1 - result.winner]
+			CareerRivals.refit(team.rivals[loser], team.records[loser][0] <= team.records[loser][1], false)
 		team.league.append(winner)
 		team.step += 1
 		if step == 3:
-			if 0 not in team.league or table(division, team).back().id == PLAYER:
+			var cut: bool = team.league.has(0) and table(division, team).back().id != PLAYER
+			if team.format == "ladder":
+				cut = team.league.count(0) >= 2
+			if not cut:
 				team.step = CLOSED
 				return "Missed the cut. Start a new season."
 			return "Playoff berth secured."
-		return "%s beat %s in the other fixture." % [RIVALS[pair[0]].name, RIVALS[pair[1]].name]
+		if result.winner == -1:
+			return "Rival draw: %s and %s." % [RIVALS[pair[0]].name, RIVALS[pair[1]].name]
+		return "%s won. %s refitted." % [RIVALS[pair[result.winner]].name, RIVALS[pair[1 - result.winner]].name]
 	if winner == -1:
 		return "Double KO. Replay this round."
 	if winner == 1:

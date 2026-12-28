@@ -10,8 +10,9 @@ static func price(id: String) -> int:
 	return PartCatalog.PARTS[id].cost
 
 
-static func repair_cost(item: Dictionary) -> int:
-	return ceili(price(item.part) * (100 - item.hp) * 0.007)
+static func repair_cost(item: Dictionary, staff := "") -> int:
+	var base: float = price(item.part) * (100 - item.hp) * 0.007
+	return ceili(base * (0.70 if staff == "mechanic" else 1.0))
 
 
 static func count(stock: Array, id: String) -> int:
@@ -29,7 +30,7 @@ static func buy(state: Dictionary, stock: Array, id: String) -> bool:
 static func repair(state: Dictionary, stock: Array, serial: int) -> bool:
 	if serial < 0 or serial >= stock.size():
 		return false
-	var cost := repair_cost(stock[serial])
+	var cost := repair_cost(stock[serial], state.get("development", {}).get("staff", ""))
 	if cost == 0 or cost > state.cash:
 		return false
 	stock[serial].hp = 100
@@ -37,7 +38,7 @@ static func repair(state: Dictionary, stock: Array, serial: int) -> bool:
 	return true
 
 
-static func quote(division: String, team: Dictionary) -> Dictionary:
+static func quote(division: String, team: Dictionary, staff := "") -> Dictionary:
 	var draft := RobotBlueprint.from_dict(team.plan)
 	var error := CareerTour.entry_error(draft, division)
 	var stock: Array = team.stock
@@ -52,7 +53,8 @@ static func quote(division: String, team: Dictionary) -> Dictionary:
 		var best := -1
 		for i in stock.size():
 			if not used.has(i) and stock[i].part == part.definition:
-				if best < 0 or stock[i].hp > stock[best].hp:
+				if best < 0 or stock[i].hp > stock[best].hp or (stock[i].hp == stock[best].hp
+						and stock[i].get("sealed", false) and not stock[best].get("sealed", false)):
 					best = i
 		if best < 0:
 			missing.append(part.definition)
@@ -62,7 +64,7 @@ static func quote(division: String, team: Dictionary) -> Dictionary:
 		serials[part.id] = best
 		if stock[best].hp < 100:
 			worn.append(best)
-			service += repair_cost(stock[best])
+			service += repair_cost(stock[best], staff)
 			blocked = blocked or stock[best].hp < MIN_HP
 	if error.is_empty() and not missing.is_empty():
 		error = "Buy %d missing parts in Supply ($%d)." % [missing.size(), parts_cost]
@@ -98,7 +100,7 @@ static func valid_damage(draft: RobotBlueprint, damage: Dictionary) -> bool:
 	return true
 
 
-static func wear(team: Dictionary, serials: Dictionary, damage: Dictionary, forfeit: bool) -> Array:
+static func wear(team: Dictionary, serials: Dictionary, damage: Dictionary, forfeit: bool, staff := "") -> Array:
 	var rows := []
 	for id in serials:
 		var serial: int = serials[id]
@@ -107,8 +109,8 @@ static func wear(team: Dictionary, serials: Dictionary, damage: Dictionary, forf
 		var hit: Dictionary = damage.get(id, {})
 		var lost: bool = hit.get("lost", false)
 		var points := ceili(100.0 * hit.get("damage", 0.0) / PartCatalog.PARTS[item.part].armor)
-		var fatigue := 10 if forfeit else 2
+		var fatigue := 10 if forfeit else (1 if item.get("sealed", false) else 2)
 		item.hp = 0 if lost else maxi(0, before - points - fatigue)
 		rows.append({"serial": serial, "before": before, "hp": item.hp,
-			"cost": repair_cost(item), "part": item.part})
+			"cost": repair_cost(item, staff), "part": item.part})
 	return rows

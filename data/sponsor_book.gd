@@ -8,6 +8,11 @@ const STAMPS := {
 	"tow": "TC", "anchor": "AL", "peak": "PG", "keel": "KS",
 }
 
+# One backer from each exclusive category. National offers also travel to
+# earlier divisions once the team's reputation clears the listed threshold.
+const TECH := ["jack", "rotor", "forge", "tandem", "tow", "green", "keel"]
+const NATIONAL := {"green": 8, "buzzer": 24, "anchor": 50, "keel": 90}
+
 const OFFERS := {
 	"yard": {"name": "Yard Nine", "type": "Local shop", "goal": "Finish the bout",
 		"sign": 80, "fee": 55, "term": 3, "target": 3},

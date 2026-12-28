@@ -225,3 +225,17 @@ machine paths outside the repository. See the [roadmap](../ROADMAP.md) for accep
 - Godot 4.8 import, startup and all 30 isolated suites passed on Linux. The six-title campaign ran without
   changes to its inputs. The integrated replay run passed 48 rendered checks at 1280×720 using Xvfb,
   Mesa llvmpipe, dummy audio and simulated controls.
+
+## Phase 11 — Career simulation and management
+
+- Added three independent careers with slot-scoped receipts and backups. Version 3 loads v1/v2
+  careers and nested v1/v2 plans without rewriting on inspection. Tested damaged and newer copies,
+  wrong slots, stale writers, blocked settlements, retries and interrupted registrations.
+- Persisted simulated rival fixtures and legal refits. Added Ladder seasons, reputation invitations,
+  two negotiated sponsorships, research, manufacturing, service upgrades, facilities and staff.
+  Checked conflict handling, loaner recovery, isolated inventories and standings after reload.
+- Godot 4.8 import, startup and all 35 isolated suites passed, including 237 checks in five new suites.
+  Adjusted campaign drive timing for refitted rivals and checked scouted tactics, replies and speed.
+  Won six championships, reloaded and won the returning qualifier in 37 bouts with real controls.
+- The integrated office scene passed 64 rendered checks at 1280×720, including slot focus, contracts,
+  upgrades, selection and interruption handling. Software rendering and simulated inputs only.

@@ -2,7 +2,8 @@ class_name CareerView
 extends CareerWidgets
 
 const NAV := {"home": "Team HQ", "sponsors": "Sponsors", "market": "Supply", "service": "Service",
-	"calendar": "Calendar", "scout": "Scout & fight", "hangar": "Hangar", "debrief": "Debrief", "loan": "Loaner event"}
+	"calendar": "Calendar", "scout": "Scout & fight", "hangar": "Hangar", "debrief": "Debrief", "loan": "Loaner event",
+	"events": "Invitation", "works": "Development", "slots": "Career slots"}
 const ROWS := 8
 var club: CareerTeam
 var state: Dictionary
@@ -26,6 +27,9 @@ func render(model: CareerTeam, screen: String, tab: int, notice: String, focus: 
 	content.offset_right = -22
 	content.offset_top = 16
 	content.offset_bottom = -16
+	if page == "slots":
+		CareerOffice.slots(self, content)
+		return
 	if state.is_empty():
 		_start(content, notice)
 		return
@@ -35,7 +39,7 @@ func render(model: CareerTeam, screen: String, tab: int, notice: String, focus: 
 	_header(content)
 	var main := row(content, 18)
 	main.size_flags_vertical = FILL
-	var nav := column(main, 6)
+	var nav := column(main, 3)
 	nav.custom_minimum_size.x = 202
 	for key in NAV:
 		var active: bool = key == page
@@ -59,6 +63,8 @@ func render(model: CareerTeam, screen: String, tab: int, notice: String, focus: 
 		"hangar": _hangar()
 		"debrief": _debrief()
 		"loan": _loan()
+		"events": _events()
+		"works": CareerOffice.works(self)
 	var foot := row(content, 16)
 	if not club.store.warning.is_empty():
 		label(foot, club.store.warning, BAD, 15, true).size_flags_horizontal = FILL
@@ -74,8 +80,9 @@ func render(model: CareerTeam, screen: String, tab: int, notice: String, focus: 
 func _start(content: VBoxContainer, notice: String) -> void:
 	var header := row(content)
 	logo(header)
-	label(header, "CAREER   /   TEAM REGISTRATION", AMBER, 20)
+	label(header, "SLOT %d   /   TEAM REGISTRATION" % club.store.slot, AMBER, 20)
 	space(header)
+	button(header, "Career slots", "page", "slots")
 	button(header, "‹   Main menu", "exit")
 	rule(content)
 	var main := row(content, 18)
@@ -90,8 +97,8 @@ func _start(content: VBoxContainer, notice: String) -> void:
 	label(right, "Run your own team", TEXT, 32)
 	if club.store.blocked:
 		label(right, club.store.warning, BAD, 18, true)
-		label(right, ProjectSettings.globalize_path(CareerSave.PATH) + "\n" + CareerSave.MIRROR, MUTED, 15, true)
-		buttons.exit.grab_focus()
+		label(right, ProjectSettings.globalize_path(club.store.path) + "\n" + club.store.mirror, MUTED, 15, true)
+		buttons.pageslots.grab_focus()
 	else:
 		label(right, "Start with $%d. Pick a sponsor, build a machine and drive it to the Wireworks Cup. Win six titles, from Antweight to the Heavyweight world crown." % CareerTeam.START, MUTED, 18, true)
 		rule(right)
@@ -108,7 +115,7 @@ func _start(content: VBoxContainer, notice: String) -> void:
 		title.text_submitted.connect(func(value: String):
 			if not value.strip_edges().is_empty():
 				action.emit("create", ""))
-		label(right, "One autosave   ·   Reopen Career to resume.", MUTED)
+		label(right, "Autosave and backup   ·   Slot %d of %d" % [club.store.slot, CareerSave.SLOTS], MUTED)
 		if notice != "" or club.store.warning != "":
 			label(right, club.store.warning if club.store.warning else notice, BAD, 16, true)
 		create.grab_focus()
@@ -119,7 +126,7 @@ func _start(content: VBoxContainer, notice: String) -> void:
 func _header(content: VBoxContainer) -> void:
 	var header := row(content, 18)
 	logo(header)
-	label(header, "PIT OFFICE", AMBER, 22)
+	label(header, "SLOT %d" % club.store.slot, AMBER, 22)
 	nameplate(header, state.name, 25)
 	label(header, "%s   /   S%02d" % [state.division.to_upper(), team.season], MUTED, 17)
 	label(header, "REP   %d" % state.rep, TEXT, 18)
@@ -170,12 +177,11 @@ func _home() -> void:
 		_closed(right)
 	space(right)
 	rule(right)
-	label(right, "03    /    SPONSOR", MINT, 15)
-	label(right, CareerDeals.progress(state.deal), TEXT, 16, true)
-	if state.deal.is_empty():
+	label(right, "03    /    SPONSORS", MINT, 15)
+	for deal in CareerDeals.active(state):
+		label(right, CareerDeals.progress(deal), TEXT, 16, true)
+	if club.brands().is_empty():
 		_route(right, "Review offers   ›", "sponsors")
-	else:
-		label(right, CareerDeals.OFFERS[state.deal.id].goal, MUTED, 16, true)
 	rule(right)
 	label(right, "PIT NEWS", AMBER, 15)
 	var news: String = state.last.get("news", "Sign for cash, then buy your plan. A loaner drive pays $400 even if you lose.")
@@ -209,41 +215,54 @@ func _readiness(root: Control, fight := false) -> void:
 
 
 func _sponsors() -> void:
-	_heading("Sponsors", "EXCLUSIVE   /   ONE TEAM-WIDE DEAL")
-	if not state.deal.is_empty():
-		var signed: Dictionary = CareerDeals.OFFERS[state.deal.id]
-		label(body, "%s   ·   %s for $%d" % [CareerDeals.progress(state.deal), signed.goal, CareerDeals.fee(state.deal.id, state.deal.get("performance", false))], AMBER, 17, true)
-	else:
-		label(body, "Sign for immediate cash. Hit the target in a completed official fight to collect its fee.", MUTED, 16, true)
-	var line := _two()
+	_heading("Sponsors", "EXCLUSIVE   /   ONE TECHNICAL + ONE PUBLICITY DEAL")
+	var summary := PackedStringArray()
+	for deal in CareerDeals.active(state):
+		var offer: Dictionary = CareerDeals.OFFERS[deal.id]
+		summary.append("%s   ·   %d/%d targets   ·   %d/%d dates   ·   $%d per target" % [
+			offer.name, deal.met, offer.target, deal.played, offer.term, CareerDeals.fee(deal.id, deal.get("performance", false))])
+	if summary.is_empty():
+		summary.append("Negotiate: take the advance or trade $60 now for $45 more each time you meet the target.")
+	label(body, "       /       ".join(summary), AMBER, 16, true)
 	var offers := CareerDeals.available(state)
-	for id in offers.slice(index * 4, (index + 1) * 4):
-		var offer: Dictionary = CareerDeals.OFFERS[id]
-		var panel := card(line, 1, 8)
-		label(panel, offer.type.to_upper(), MINT, 15)
-		label(panel, offer.name, TEXT, 23)
-		rule(panel)
-		stat(panel, "Base signing", "+$%d" % offer.sign, AMBER)
-		var performance: bool = state.deal.get("id") == id and state.deal.get("performance", false)
-		stat(panel, "Per target", "+$%d" % CareerDeals.fee(id, performance))
-		stat(panel, "Duration", "%d bouts" % offer.term)
-		space(panel)
-		label(panel, "TARGET", MINT, 14)
-		label(panel, offer.goal, TEXT, 18, true)
-		if offer.has("attacks"):
-			label(panel, "Leave %.1f s between hits. Continuous contact counts once." % BoutScore.ATTACK_GAP, MUTED, 15, true)
-		label(panel, "Renew: meet target in %d of %d bouts." % [offer.target, offer.term], MUTED, 16, true)
-		space(panel)
-		var caption := "Renew   +$60 now" if state.renew == id else "Sign contract"
-		if state.cooldown.has(id):
-			caption = "Lost   /   %d to wait" % state.cooldown[id]
-		elif not state.deal.is_empty():
-			caption = "Signed" if state.deal.id == id else "Exclusive deal active"
-		button(panel, caption, "sign", id, not state.cooldown.has(id) and state.deal.is_empty())
-		if state.renew == id:
-			button(panel, "Renew   +$45 / target", "performance", id)
-	pager(body, index, offers.size(), 4)
-	label(body, "Forfeits pay nothing and use a date. Miss renewal: out for 2 bouts. Renew for +$60 signing OR +$45 per target, or switch.", MUTED, 15, true)
+	var line := _two()
+	for id in offers.slice(index * 3, (index + 1) * 3):
+		_offer(card(line, 1, 8), id)
+	pager(body, index, offers.size(), 3)
+	var marks := PackedStringArray()
+	for id in state.badges:
+		marks.append(SponsorBook.STAMPS[id])
+	var honours := "   ·   Badges earned: " + " ".join(marks) if not marks.is_empty() else ""
+	label(body, "Official dates only. Forfeits miss the target. Fail renewal: out for 2 dates." + honours, MUTED, 15, true)
+
+
+func _offer(panel: Control, id: String) -> void:
+	var offer: Dictionary = CareerDeals.OFFERS[id]
+	var renewal := id in CareerDeals.renewals(state)
+	var block := CareerDeals.obstacle(state, id)
+	label(panel, CareerDeals.sector(id).to_upper() + "   /   " + offer.type, MINT, 15)
+	label(panel, offer.name, TEXT, 23)
+	rule(panel)
+	label(panel, offer.goal, TEXT, 17, true)
+	if offer.has("attacks"):
+		label(panel, "Leave %.1f s between hits. Continuous contact counts once." % BoutScore.ATTACK_GAP, MUTED, 15, true)
+	label(panel, "%d dates   ·   Hit %d targets to renew." % [offer.term, offer.target], MUTED, 16, true)
+	space(panel)
+	if block != "":
+		label(panel, block, AMBER, 16, true)
+		var fee: int = offer.fee
+		for deal in CareerDeals.active(state):
+			if deal.id == id:
+				fee = CareerDeals.fee(id, deal.get("performance", false))
+		button(panel, "$%d per target" % fee, "sign", id, false)
+		return
+	var replaced := CareerDeals.renewal_for(state, id)
+	if not renewal and replaced != "":
+		label(panel, "Replaces %s renewal." % CareerDeals.OFFERS[replaced].name, AMBER, 15, true)
+	label(panel, "RENEW   /   Choose terms" if renewal else "SIGN   /   Choose terms", MINT, 15)
+	button(panel, "$%d now   +   $%d / target" % [CareerDeals.signing(state, id), offer.fee], "sign", id)
+	button(panel, "$%d now   +   $%d / target" % [CareerDeals.signing(state, id, true), CareerDeals.fee(id, true)],
+		"performance" if renewal else "counter", id)
 
 
 func _market() -> void:
@@ -292,6 +311,8 @@ func _service() -> void:
 	_heading("Service", "%d ITEMS   /   BEST CONDITION AUTO-FITTED" % team.stock.size())
 	var info := row(body)
 	var tip := "Repair individual parts or restore the active plan."
+	if state.development.staff == "mechanic":
+		tip = "Mechanic active. Prices include 30% off."
 	if state.cash < invoice.service:
 		tip = "Short on cash? Finish a loaner event for $%d." % CareerTeam.LOAN_FEE
 	label(info, "Wear reduces armor. Below 50% blocks entry.\n" + tip, MUTED, 16)
@@ -308,10 +329,10 @@ func _service() -> void:
 		return diff < 0 if diff else a < b)
 	for serial in order.slice(index * ROWS, (index + 1) * ROWS):
 		var item: Dictionary = team.stock[serial]
-		var cost := CareerGarage.repair_cost(item)
+		var cost := CareerGarage.repair_cost(item, state.development.staff)
 		var line := row(rack, 18)
 		label(line, "#%03d" % (serial + 1), MUTED, 15)
-		nameplate(line, PartCatalog.PARTS[item.part].label, 16)
+		nameplate(line, PartCatalog.PARTS[item.part].label + ("   /   Sealed" if item.get("sealed", false) else ""), 16)
 		var part: Variant = invoice.serials.find_key(serial)
 		label(line, "Plan   /   " + part if part else "Spare", MUTED, 15).custom_minimum_size.x = 148
 		label(line, "%d%%" % item.hp, BAD if item.hp < 50 else MINT).custom_minimum_size.x = 82
@@ -321,13 +342,16 @@ func _service() -> void:
 
 
 func _calendar() -> void:
-	_heading("Calendar", rules.circuit.to_upper())
+	var ladder: bool = team.format == "ladder"
+	_heading("Calendar   /   " + ("Ladder" if ladder else "League"), rules.circuit.to_upper())
 	var pair := _two()
 	var schedule := card(pair, 1, 15)
 	label(schedule, "SEASON %02d    /    %s" % [team.season, FoundryArena.NAMES[rules.venue].to_upper()], MINT)
 	for step in CareerTour.CLOSED:
 		var id := CareerTour.opponent(state.division, team, step)
 		var matchup: String = CareerTour.RIVALS[id].name if id else ("Second rival" if step == 4 else "Top rival")
+		if ladder and step > 3 and id == "":
+			matchup = "Top rival" if step == 4 else "Gatekeeper"
 		var active: bool = team.step == step
 		var line := row(schedule)
 		label(line, ("›   " if active else "    ") + CareerTour.STAGES[step], AMBER if active else TEXT)
@@ -341,7 +365,7 @@ func _calendar() -> void:
 	else:
 		label(schedule, "Win the qualifier to enter the league. Win both knockout rounds to take the title.", MUTED, 16, true)
 		_route(schedule, "Scout & fight   ›", "scout", true)
-	var board := card(pair, 1.15, 15)
+	var board := card(pair, 1.15, 9)
 	label(board, "STANDINGS    /    CAREER RECORD    /    PTS", MINT)
 	for entry in CareerTour.table(state.division, team):
 		var line := row(board)
@@ -352,9 +376,19 @@ func _calendar() -> void:
 	var gate: String = rules.roster.front()
 	rule(board)
 	stat(board, "Qualifier  /  " + CareerTour.RIVALS[gate].name, _record(gate))
+	label(board, "OTHER RESULTS   /   Winner first", MINT, 15)
+	for result in team.fixtures:
+		var first := maxi(result.winner, 0)
+		var vs := " drew with " if result.winner == -1 else " beat "
+		label(board, CareerTour.RIVALS[result.pair[first]].name + vs + CareerTour.RIVALS[result.pair[1 - first]].name)
+	if team.fixtures.is_empty():
+		label(board, "After each league fixture, losing rivals refit.", MUTED, 16, true)
 	space(board)
 	label(board, "Win 3 pts   ·   Draw 1   ·   Loss 0", AMBER, 17)
-	label(board, "Top three with at least one win make the cut. Ties use entry order, your team first. Face the second-ranked rival in playoffs and the best rival for the title.", MUTED, 16, true)
+	var cut := "Top three with a win advance. Beat the second rival, then the best rival."
+	if ladder:
+		cut = "Win two of three heats. Beat the top rival, then rematch the gatekeeper."
+	label(board, cut + " Ties: entry order, your team first.", MUTED, 16, true)
 
 
 func _scout() -> void:
@@ -380,7 +414,8 @@ func _scout() -> void:
 	label(head, "All classes   /   %d W   %d L   %d D" % overall, MINT, 15)
 	preview(left, rival_draft)
 	stat(left, PartCatalog.weight_text(BlueprintValidator.check(rival_draft).mass_kg), "%.1f m/s" % spec.top_speed)
-	var style: String = ArenaDriver.Tactic.keys()[rival.get("tactic", ArenaDriver.Tactic.PRESS)]
+	var build: Dictionary = team.rivals[club.rival_id()]
+	var style: String = ArenaDriver.Tactic.keys()[build.tactic]
 	var loadout := PackedStringArray()
 	for part in spec.parts:
 		if part.weapon != "":
@@ -388,7 +423,9 @@ func _scout() -> void:
 			if tool not in loadout:
 				loadout.append(tool)
 	label(left, style + "   /   " + " + ".join(loadout), AMBER, 16, true)
-	label(left, rival.scout, TEXT, 17, true)
+	_setup(left, build)
+	if build.mark == 1:
+		label(left, rival.scout, TEXT, 17, true)
 	if not hazards.is_empty():
 		label(left, "   ·   ".join(hazards), MINT, 15, true)
 	var right := card(pair, 1, 12)
@@ -396,17 +433,62 @@ func _scout() -> void:
 	nameplate(right, team.plan.display_name, 23)
 	label(right, "%s cap   /   %s" % [PartCatalog.weight_text(PartCatalog.CAPS_KG[state.division]), rules.rules], MUTED, 16, true)
 	stat(right, "Win   /   Other finish", "$%d   /   $65" % (rules.purse + (350 if team.step == 5 else 0)))
-	if not state.deal.is_empty():
-		var offer: Dictionary = CareerDeals.OFFERS[state.deal.id]
+	for deal in CareerDeals.active(state):
+		var offer: Dictionary = CareerDeals.OFFERS[deal.id]
 		if CareerDeals.equipped(offer, club.plan()):
-			stat(right, offer.goal, "+$%d" % CareerDeals.fee(state.deal.id, state.deal.get("performance", false)), MINT)
+			stat(right, offer.goal, "+$%d" % CareerDeals.fee(deal.id, deal.get("performance", false)), MINT)
 		else:
 			stat(right, offer.goal, "Not fitted   /   $0", AMBER)
 	rule(right)
 	label(right, "WASD  Drive   ·   Space / E  Tools   ·   F  Brake\nPad: stick to drive, A / X tools, B brakes.", MUTED, 15, true)
 	space(right)
-	label(right, "Esc / Y asks to forfeit. Closing the game forfeits too. No payout. Damage plus 10% wear instead of 2%.", AMBER, 16, true)
+	label(right, "Esc / Y asks to forfeit. Closing the game forfeits too. No payout. Damage plus 10% wear, even if sealed.", AMBER, 16, true)
 	_readiness(right, true)
+
+
+func _setup(panel: Control, build: Dictionary) -> void:
+	var setting := "Stock drives"
+	if not build.plan.tuning.is_empty():
+		var drive: Dictionary = build.plan.tuning.values().front()
+		setting = "%d:1   ·   %s tyres" % [PartCatalog.GEARS[drive.gear].ratio, drive.tyre]
+	var hardware := PackedStringArray()
+	for part in build.plan.parts:
+		var item: Dictionary = PartCatalog.PARTS[part.definition]
+		if item.function == "drive" and item.label not in hardware:
+			hardware.append(item.label)
+	label(panel, "Mk %d   /   %s   ·   %s" % [build.mark, " + ".join(hardware), setting], MINT, 16, true)
+	label(panel, "On repeats: " + RivalRead.TELLS[build.reply], MUTED, 16, true)
+
+
+func _events() -> void:
+	var event: Dictionary = TourBook.EVENTS[CareerTour.event_id(state.division, team)]
+	_heading(event.name, "SEASON INVITATION   /   REP %d" % event.rep)
+	var pair := _two()
+	var id := CareerTour.guest(state.division, team)
+	var build: Dictionary = team.rivals[id]
+	var left := card(pair)
+	label(left, "GUEST   /   " + CareerTour.RIVALS[id].name, MINT, 21)
+	preview(left, RobotBlueprint.from_dict(build.plan))
+	label(left, ArenaDriver.Tactic.keys()[build.tactic], AMBER)
+	_setup(left, build)
+	var right := card(pair)
+	label(right, FoundryArena.NAMES[event.venue].to_upper() + "   /   OFFICIAL   ·   3:00", MINT, 16)
+	label(right, event.rule + " Knockouts take priority. Judges decide at time.", TEXT, 18, true)
+	stat(right, "Win   /   Other finish", "$%d   /   $65" % event.purse)
+	rule(right)
+	label(right, "One entry per division season. Uses your plan, wear, reputation and sponsor dates. No cup points. The guest will refit and change tactics.", MUTED, 16, true)
+	space(right)
+	if not team.invite.is_empty():
+		label(right, "Complete   /   " + ["Victory", "Defeat", "Draw"][team.invite.winner], AMBER, 21)
+		_route(right, "Back to calendar   ›", "calendar", true)
+	elif not CareerTour.invited(state):
+		label(right, "Earn %d more reputation in cup fights." % (event.rep - state.rep), AMBER, 17, true)
+		_route(right, "Scout cup opponent   ›", "scout", true)
+	elif invoice.error != "":
+		_readiness(right)
+	else:
+		label(right, "Esc / Y asks to forfeit. Closing also forfeits: no pay, damage + 10% wear.", AMBER, 16, true)
+		button(right, "Enter with " + team.plan.display_name, "invite", "", true, true).clip_text = true
 
 
 func _hangar() -> void:

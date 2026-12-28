@@ -31,11 +31,15 @@ Caps are tuning targets. Keep units explicit. Normalize arena scale for playable
 A qualifier leads to league fixtures, playoffs, and a title fight. Win the title to unlock the next class.
 Keep earlier machines and events accessible. A new class warrants a fresh design, not an invisible multiplier on a saved robot.
 Rival teams retain names, builds, records, and distinct tactics. The heavyweight title is the career goal.
+Off-camera fixtures compare the two assembled machines, matchup, tactics and recent form. Store the
+ratings and result before refitting the loser. A later redesign or reload must not reroll past results.
+League and Ladder seasons alternate. A separate invitation for each division and season can award
+money and reputation but never promotion. Bind settlement to one slot, entry and live bout.
 
-Sponsors offer signing cash, appearance fees, bonuses, discounts, or parts. Show obligations, exclusivity,
+One technical and one publicity sponsor can pay on the same date. Show obligations, exclusivity,
 duration, and renewal thresholds **before** acceptance. Track progress per official bout.
 An equipment deal checks the actual entry. An entertainment deal rewards aggression. A local shop rewards attendance.
-Offer a choice of terms, allow contracts to expire, and explain renewal or loss. A loaner or exhibition must always
+Offer a choice of terms, allow contracts to expire, and explain renewal or loss. A loaner event must
 let a bankrupt team recover without erasing its record. The headquarters links news, workshop, inventory/market,
 sponsors, calendar, standings, scouting, and retired robots/trophies.
 

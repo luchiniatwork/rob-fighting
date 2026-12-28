@@ -45,6 +45,21 @@ const CLASSES := {
 		"sponsors": ["peak", "keel", "radio"],
 	},
 }
+# Same-footprint alternatives for a major overhaul. A division can mandate a
+# component or a machine may lack power/headroom; keep the old part if so.
+const REFITS := {"drive": "flux", "plate": "carbon_heavy", "cell": "pulse"}
+
+
+# Season invitation. A single extra official date, independent of the cup.
+const EVENTS := {
+	"ring": {"name": "Crown the Ring", "rep": 8, "purse": 310, "venue": FoundryArena.Venue.BREAKWATER,
+		"objective": CombatMatch.Objective.KING, "gates": true,
+		"rule": "Moving gates. Hold the centre alone for 5 seconds."},
+	"edge": {"name": "Edge Sprint", "rep": 16, "purse": 390, "venue": FoundryArena.Venue.SWITCHYARD,
+		"objective": CombatMatch.Objective.FIRST_DAMAGE, "pits": true,
+		"rule": "Open pits. Deal the first damage; a trade draws."},
+}
+
 const RIVALS := {
 	"zip": {"reply": RivalRead.Reply.CUT_RIGHT, "name": "Zipline", "kit": "wedge", "scout": "Sprint wedge. Time the lift as it closes. It cannot self-right."},
 	"clamp": {"reply": RivalRead.Reply.BRACE, "name": "Lockjaw", "kit": "plow", "scout": "Slow tug drives win shoving matches. Outrun them and turn in from behind."},

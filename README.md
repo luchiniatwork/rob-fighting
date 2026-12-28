@@ -25,6 +25,7 @@ Use **Arrows / D-pad** to move, **Enter / A** to select, and **Esc / B** to go b
   Choose **Steady** for reduced motion. Choose **Quiet** or **Off** to reduce or mute the sound.
   **Low** graphics is the default. **High** adds reflections, glow, more effects and larger crowds.
 - **Career** starts or resumes an autosaved team. Start with $925 and an antweight flipper plan.
+  Choose **Career slots** at registration or in Team HQ for up to three independent careers.
 - **Robot library** → **Open sandbox** to build, or **Practice now** to drive. All parts are available.
   Switch to **No cap** to try overweight designs. Overweight designs can only enter no-cap practice.
 - **Exhibition** pits your choice of machines against three AI difficulty levels.
@@ -63,12 +64,21 @@ Flank, Counter or Cycle. Watch for a gold warning when a rival recognizes repeat
 | Middleweight | 55 kg | Two Tug drives, Roll cage, powered weapon |
 | Heavyweight | 110 kg | Two drives per side, two packs, powered weapon |
 
-Scout rivals before choosing a loadout. When a sponsor renews, choose a larger signing payment or
-a higher bonus for hitting targets. After the world title, defend it or return to an earlier garage.
+### Managing the team
 
-Career autosaves to `user://career.json` and `user://career.backup.json`. Free Mode has five separate
-blueprint slots. Neither sandbox saves nor exhibition results spend career cash or wear down its parts.
-Old two-division saves upgrade on the next transaction. Existing Beetleweight champions unlock Featherweight.
+- **Calendar** shows the standings and rival fixtures. Check **Scout & fight** for refitted machines.
+  League seasons require a win and a top-three finish. In Ladder seasons, win two of three heats.
+- **Sponsors:** Sign one technical and one publicity deal. Choose signing cash or higher target fees.
+  Reputation opens national offers and **Invitation** events. An invitation uses an official date,
+  including wear and contract progress, but does not change the cup standings.
+- **Development:** Build a machine bay and research tooling to make parts for your plan. A press adds
+  a second production run. Choose a machinist for cheaper parts or a mechanic for cheaper repairs.
+  Research seals to reduce routine wear on upgraded parts. Loaner events remain available for recovery.
+
+Slot 1 keeps `user://career.json` and `user://career.backup.json`. Slots 2 and 3 use separate files
+with `_2` and `_3` after `career`. Older saves upgrade on the next transaction. Opening the slot list
+does not settle an interrupted fight. Resuming that team forfeits its unfinished entry.
+Free Mode has five separate blueprint slots and cannot spend career cash or wear down team parts.
 
 ### Workshop
 

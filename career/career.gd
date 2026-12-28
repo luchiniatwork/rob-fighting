@@ -20,6 +20,20 @@ var _discard: Button
 
 
 func _ready() -> void:
+	# Preserve the single-slot shortcut. Once another file exists, choose
+	# explicitly before resuming (and potentially forfeiting) any career.
+	for number in range(2, CareerSave.SLOTS + 1):
+		var store := CareerSave.new(number)
+		if FileAccess.file_exists(store.path) or FileAccess.file_exists(store.mirror):
+			_show("slots")
+			return
+	_open_slot(1)
+
+
+func _open_slot(number: int) -> void:
+	if bout or practice or _retry or (not club.state.is_empty() and not club.idle()):
+		return
+	club = CareerTeam.new(number)
 	club.resume()
 	if not club.state.is_empty() and not club.idle():
 		_failure()
@@ -82,7 +96,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		if view.title and view.title.has_focus():
 			view.buttons.create.grab_focus()
-		elif view.page == "home":
+		elif view.page == "home" or (view.page == "slots" and club.state.is_empty()):
 			_exit()
 		else:
 			_show("home", "", 0, "page" + view.page)
@@ -100,6 +114,9 @@ func _action(command: String, argument: String) -> void:
 		"exit":
 			_exit()
 			return
+		"slot":
+			_open_slot(int(argument))
+			return
 		"page", "go":
 			page = argument
 			index = 0
@@ -112,13 +129,26 @@ func _action(command: String, argument: String) -> void:
 		"edit":
 			_workshop()
 			return
-		"fight", "exhibit":
-			_start_match(command == "exhibit")
+		"fight", "exhibit", "invite":
+			_start_match(command == "exhibit", command == "invite")
 			return
-		"sign", "performance":
-			var performance := command == "performance"
-			var cash := CareerDeals.signing(club.state, argument, performance)
-			ok = club.sign(argument, performance)
+		"fund", "make", "upgrade":
+			var before: int = club.state.cash
+			match command:
+				"fund":
+					ok = club.fund(argument)
+					note = CareerDevelopment.PROJECTS[argument].name
+				"make":
+					ok = club.manufacture(argument)
+					note = "Made " + PartCatalog.PARTS[argument].label
+				"upgrade":
+					ok = club.upgrade()
+					note = "Installed service seals"
+			note += "   /   −$%d" % (before - club.state.cash)
+			focus = command + argument
+		"sign", "performance", "counter":
+			var cash := CareerDeals.signing(club.state, argument, command != "sign")
+			ok = club.sign(argument, command == "performance", command == "counter")
 			note = "Signed %s   /   +$%d" % [CareerDeals.OFFERS[argument].name, cash]
 		"buy":
 			ok = club.buy(argument)
@@ -128,7 +158,7 @@ func _action(command: String, argument: String) -> void:
 			ok = club.buy_missing()
 			note = "Parts purchased   /   −$%d" % view.invoice.parts_cost
 		"repair":
-			var cost := CareerGarage.repair_cost(club.team().stock[int(argument)])
+			var cost := CareerGarage.repair_cost(club.team().stock[int(argument)], club.state.development.staff)
 			ok = club.repair(int(argument))
 			note = "Repaired #%03d   /   −$%d" % [int(argument) + 1, cost]
 		"repair_all":
@@ -217,14 +247,14 @@ func _close_editor(message: String) -> void:
 	_show("home", message)
 
 
-func _start_match(loan: bool) -> void:
+func _start_match(loan: bool, invitation := false) -> void:
 	if bout or not club.idle():
 		return
 	_loan = loan
 	_paid = false
-	_ticket = club.state.revision if loan else club.register()
+	_ticket = club.receipt_id() if loan else club.register(invitation)
 	if _ticket == 0:
-		_show("scout", "Entry rejected. Check hardware and save status.")
+		_show("events" if invitation else "scout", "Entry rejected. Check hardware and save status.")
 		return
 	var left: RobotSpec
 	var rival: RobotBlueprint
@@ -240,27 +270,34 @@ func _start_match(loan: bool) -> void:
 	settings.apply(bout)
 	bout.managed_round = true
 	if not loan:
-		var rules: Dictionary = CareerTour.CLASSES[club.state.division]
-		var rival_data: Dictionary = CareerTour.RIVALS[club.rival_id()]
+		var rules: Dictionary = TourBook.EVENTS[club.state.pending.event] if invitation else CareerTour.CLASSES[club.state.division]
+		var rival_data: Dictionary = club.team().rivals[club.rival_id()]
+		bout.pits = rules.get("pits", false)
+		bout.gates = rules.get("gates", false)
+		bout.objective = rules.get("objective", CombatMatch.Objective.STANDARD)
 		bout.venue = rules.venue
 		bout.hazards = rules.get("rams", false)
 		bout.drums = rules.get("drums", false)
 		bout.reply = rival_data.reply
-		bout.tactic = rival_data.get("tactic", ArenaDriver.Tactic.PRESS)
+		bout.tactic = rival_data.tactic
 		if club.state.division in ["middleweight", CareerTour.WORLD]:
 			bout.difficulty = ArenaDriver.Skill.ACE
 	bout.configure(left, RobotAssembly.build(rival))
-	bout.finished.connect(_finish)
-	bout.exit_requested.connect(_request_leave)
+	# Queued signals from an old result cannot settle or leave a later entry.
+	var source := bout.get_instance_id()
+	bout.finished.connect(_finish.bind(_ticket, source))
+	bout.exit_requested.connect(_request_leave.bind(_ticket, source))
 	add_child(bout)
 
 
-func _finish(report: Dictionary) -> void:
-	if not _paid:
+func _finish(report: Dictionary, ticket: int, source: int) -> void:
+	if bout and ticket == _ticket and source == bout.get_instance_id() and not _paid:
 		_paid = club.exhibition(_ticket, report) if _loan else club.settle(_ticket, report)
 
 
-func _request_leave() -> void:
+func _request_leave(ticket: int, source: int) -> void:
+	if not bout or ticket != _ticket or source != bout.get_instance_id():
+		return
 	if _loan or not bout.report.is_empty():
 		_leave_match()
 		return
@@ -282,7 +319,7 @@ func _leave_match() -> void:
 	if abandoned and not _loan:
 		_paid = club.forfeit(_ticket, bout.fighters[0].condition.snapshot())
 	elif not abandoned and not _paid:
-		_finish(bout.report)
+		_finish(bout.report, _ticket, bout.get_instance_id())
 	if not _paid and not (_loan and abandoned):
 		_failure()
 		return
@@ -296,6 +333,8 @@ func _leave_match() -> void:
 
 func _failure() -> void:
 	# Keep the result in memory and the disk entry locked if a write fails.
+	if view:
+		view.hide()
 	if bout:
 		bout.process_mode = PROCESS_MODE_DISABLED
 		bout.get_node("HUD").hide()
