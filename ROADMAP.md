@@ -3,8 +3,8 @@
 Design intent: [game design](docs/DESIGN.md). Check results, fixes, and limitations: [work log](docs/WORKLOG.md).
 A checked box means the integrated game passed its check, not that someone started writing the code.
 
-**Phases 1–8 are integrated.** Next: workshop and customization after independent physics verification.
-Phases 9–13 are high priority, and 14 is optional. See the [implementation plan](docs/DESIGN.md#implementation-plan)
+**Phases 1–9 are integrated.** Next: combat, arenas and adaptive opponents.
+Phases 10–13 are high priority, and 14 is optional. See the [implementation plan](docs/DESIGN.md#implementation-plan)
 for the order of work, dependencies and design constraints.
 
 ## 1 — Combat prototype
@@ -100,10 +100,10 @@ Identify exposed parts, hazards and team markers at the widest zoom. Record fram
 
 ## 9 — Workshop and customization
 
-- [ ] Support more chassis outlines, armor materials and thicknesses, motor choices, gear ratios and wheels.
-- [ ] Add crushers, grapplers, clamps and articulated mechanisms using the existing socket and trigger rules.
-- [ ] Add custom paint, liveries, decals and sponsor branding.
-- [ ] Compare predicted handling, power and endurance with measurements from repeatable test runs.
+- [x] Support more chassis outlines, armor materials and thicknesses, motor choices, gear ratios and wheels.
+- [x] Add crushers, grapplers, clamps and articulated mechanisms using the existing socket and trigger rules.
+- [x] Add custom paint, liveries, decals and sponsor branding.
+- [x] Compare predicted handling, power and endurance with measurements from repeatable test runs.
 
 **Exit:** Save and reload two differently geared builds. Compare acceleration, stall behavior and runtime in practice.
 Verify clearance through a full tool stroke, reject invalid builds and load earlier blueprints without losing parts.

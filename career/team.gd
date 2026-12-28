@@ -38,8 +38,16 @@ func team() -> Dictionary:
 	return state.teams[state.division]
 
 
+func brands() -> Array:
+	return [state.deal.id] if not state.deal.is_empty() else []
+
+
 func plan() -> RobotBlueprint:
-	return RobotBlueprint.from_dict(team().plan)
+	var draft := RobotBlueprint.from_dict(team().plan)
+	# Expiration suppresses the old badge without rewriting a stored plan.
+	if draft.finish.sponsor not in brands():
+		draft.finish.sponsor = ""
+	return draft
 
 
 func quote() -> Dictionary:
@@ -52,6 +60,8 @@ func idle() -> bool:
 
 func save_plan(draft: RobotBlueprint) -> bool:
 	if not idle() or not draft or draft.division != state.division or not RobotBlueprint.from_dict(draft.to_dict()):
+		return false
+	if draft.finish.sponsor != "" and draft.finish.sponsor not in brands():
 		return false
 	team().plan = draft.to_dict()
 	return _commit()

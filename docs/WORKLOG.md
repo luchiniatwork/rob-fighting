@@ -193,3 +193,21 @@ machine paths outside the repository. See the [roadmap](../ROADMAP.md) for accep
   with software rendering, and inspected a successful launch in a local bout.
 - All 60 live geometry checks and all 23 isolated suites passed, including the six-title career.
   The local launch drills now fire on contact. Campaign changes adjust only player input timing.
+- Independent QA accepted the fix in `cffa9a2`. A fourth stationary miss, two real catches, a rapid
+  approach and input-only recovery passed. After detachment, residual draw came from coasting wheels,
+  not the flipper.
+
+## Phase 9 — Workshop and customization
+
+- Added four frame outlines, drive tuning, motor and armor choices, and cosmetic finishes. Blueprint v2
+  accepts v1 designs. Tested legacy career plans, sponsor restrictions, invalid data and backup recovery.
+- Added a crusher, clamp and grappler. In controlled contact tests, the crusher dealt 30 damage,
+  the clamp held for 42 physics ticks and the grappler pulled a rival 0.305 m. All three also made
+  contact under AI control. Release, broken mounts and power loss stopped pressure.
+- Compared two saved Kickstand builds using the automatic road test. Changing from 3:1 to 5:1 increased
+  measured acceleration from 10.42 to 15.31 m/s² and wall thrust from 232.26 to 387.16 N. The same 52 Wh
+  battery lasted 671.77 and 548.82 seconds respectively. Both full runs were within 2% of prediction.
+- All 26 isolated suites passed via `tests/run.sh`, including the unchanged six-title campaign and 60 live
+  geometry checks. Inspected software renders at 1280×720 and 1024×768. A rendered articulation test
+  exited with audio voices still pending. Allowed the mixer to drain after freeing the final bout;
+  the focused headless rerun and all 62 rendered checks passed without a leak warning.

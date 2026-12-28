@@ -61,6 +61,12 @@ Include every child in the build totals exactly once. Avoid a special-purpose â€
 | Saw on arm | Aim at thin armor, maintain contact, protect the pivot |
 | Flame projector | Use a short-range heat cone, manage cooldown and limited in-game fuel |
 | Hammer / crusher | Commit to an aimed strike or a sustained hold |
+| Clamp / grappler | Pinch between opposing jaws or pull an opponent closer |
+
+Blueprint v2 stores an outline, tuning by drive ID and a cosmetic finish. A v1 design defaults to an
+open frame, stock gearing and team paint. Outlines restrict placement but add no invisible material.
+Check clearance throughout each link's travel. Only tooth contact can apply pressure during a fight.
+Gears and tyres adjust installed drives. Replacement motors and armor require actual stock in Career.
 
 Flame is a game effect with range, exposure, heat, and recovery rules. Show its effective zone.
 Testing offers targets, handling practice, and live opposition without career consequences.

@@ -149,6 +149,8 @@ func _jet(parent: Node3D, item: RobotCondition.Module) -> void:
 func _detach(scrap: LooseModule) -> void:
 	# Do not duplicate socket subtrees: each gets its own loose body.
 	var model := layout.by_id[scrap.part_id]
+	if _fighter.condition.modules[scrap.part_id].data.has("link"):
+		layout.sync_links(_fighter.condition.modules[scrap.part_id])
 	_effects.stop(scrap.part_id)
 	layout.wear(scrap.part_id, 1.0)
 	for child in model.get_children():
@@ -174,7 +176,7 @@ func _damage(item: RobotCondition.Module, node: Node3D) -> void:
 	if loss < 0.15:
 		return
 	if not _tears.has(id):
-		_tears[id] = ModuleScars.mount(node, part)
+		_tears[id] = ModuleScars.mount(node, part, item.struck_shape)
 	if not item.damage_source.is_empty():
 		_effects.vent(id)
 	if loss >= 0.50 or item.bent:
@@ -191,6 +193,8 @@ func _sync_modules(delta: float) -> void:
 		node.visible = item.intact()
 		if not node.visible:
 			continue
+		if part.has("link"):
+			layout.sync_links(item)
 		_damage(item, node)
 		if part.parent != "":
 			node.transform = condition.modules[part.parent].pose.affine_inverse() * item.pose

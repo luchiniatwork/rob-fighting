@@ -77,6 +77,16 @@ or starts a test in the sandbox.
 Try **Split Shift**: hold group 1 to lower the fork and run both saws. Use group 2 for short bursts
 from the flame jet. Saw triggers can be reassigned separately. Give spinners time to reach speed.
 **Deadfall** strikes overhead with a hammer. Hold **Freight Jack**'s trigger to raise the cradle and release to lower it.
+Try **Anvil Kite** to crush, **Harbor Vise** to clamp or **Tow Spade** to pull a rival closer.
+Fit these tools from **Jaws** to an outward-facing arm base on the edge. Hold to close and release to open.
+
+- **Frame & drive (T):** Choose an outline, then set gearing and tyres for one drive or all drives.
+  Crosses mark unavailable cells. Fit 4, 6 or 8 mm steel, carbon or ceramic flanks from **Armor** or **Panels**.
+- **Paint (P):** Choose a colour or enter six RGB hex digits. Add a livery, decal and sponsor badge.
+  Career limits badges to active sponsors. Finishes do not change performance.
+- **Road test (D):** Compare steering, acceleration, thrust and power with your previous test. The robot turns,
+  then reverses into the wall on a fresh charge with its tools idle. A tilde (~) means projected runtime.
+  Wait for depletion to measure actual runtime. **R / Start** repeats. **Esc / Y** returns to the draft.
 
 ### Arena controls
 

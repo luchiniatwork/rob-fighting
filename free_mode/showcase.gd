@@ -59,9 +59,9 @@ func display(spec: RobotSpec, paint := RobotVisuals.DEFAULT_PAINT) -> void:
 	_view.add_child(_model)
 	_span = 3.65
 	for part in spec.parts:
-		var bounds: AABB = part.transform * AABB(-part.size * 0.5, part.size)
-		for corner in 8:
-			_span = maxf(_span, 2.0 * bounds.get_endpoint(corner).length() + 0.16)
+		for bounds in JawMotion.parked_boxes(part):
+			for corner in 8:
+				_span = maxf(_span, 2.0 * bounds.get_endpoint(corner).length() + 0.16)
 	_frame()
 
 

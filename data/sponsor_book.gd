@@ -1,6 +1,13 @@
 class_name SponsorBook
 extends RefCounted
 
+# Short stamps stay legible on the core. Save the sponsor key, not the mark.
+const STAMPS := {
+	"yard": "Y9", "jack": "JW", "relay": "LW", "depot": "DS", "rotor": "AX",
+	"radio": "FM", "forge": "BF", "green": "GL", "tandem": "TS", "buzzer": "TV",
+	"tow": "TC", "anchor": "AL", "peak": "PG", "keel": "KS",
+}
+
 const OFFERS := {
 	"yard": {"name": "Yard Nine", "type": "Local shop", "goal": "Finish the bout",
 		"sign": 80, "fee": 55, "term": 3, "target": 3},

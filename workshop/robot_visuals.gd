@@ -14,14 +14,18 @@ var _finish: ShaderMaterial
 var _groups: Dictionary[String, Array] = {}
 var _worn: Dictionary[String, ShaderMaterial] = {}
 var by_id: Dictionary[String, Node3D] = {}
+var _team: Color
 var _paint: Color
+var _scheme: Dictionary
 var _materials := {}
 
 
 static func build(spec: RobotSpec, paint: Color = DEFAULT_PAINT, reflect_rig := false) -> RobotVisuals:
 	var model := RobotVisuals.new()
 	model.name = "Build"
-	model._paint = paint
+	model._team = paint
+	model._scheme = spec.finish
+	model._paint = paint if spec.finish.paint == "team" else Color.from_string(spec.finish.paint, paint)
 	model._finish = ComponentFinish.material(reflect_rig)
 	# The hull is a collision envelope, not a visible plate. Empty cells stay open.
 	var poses := {}
@@ -39,11 +43,16 @@ static func build(spec: RobotSpec, paint: Color = DEFAULT_PAINT, reflect_rig := 
 			model.by_id[part.parent].add_child(node)
 			node.transform = poses[part.parent].affine_inverse() * part.transform
 		model._detail(node, part)
+		if part.function == "armor" and spec.finish.livery != "plain":
+			model._livery(node, part.size)
 	# Batch after every attachment has had a chance to add its pivot brackets.
 	for part in spec.parts:
 		var node := model.by_id[part.id]
 		var groups: Array[MeshInstance3D] = []
-		for pivot in [node, node.get_node_or_null("Hub"), node.get_node_or_null("Rotor"), node.get_node_or_null("Blade")]:
+		var pivots := [node, node.get_node_or_null("Hub"), node.get_node_or_null("Rotor"), node.get_node_or_null("Blade")]
+		if part.has("link"):
+			pivots.append_array(node.get_children())
+		for pivot in pivots:
 			if pivot:
 				var group := ComponentFinish.batch(pivot, model._finish)
 				if group:
@@ -71,11 +80,15 @@ func wear(id: String, amount: float) -> void:
 func _detail(node: Node3D, part: Dictionary) -> void:
 	var size: Vector3 = part.size - Vector3(0.015, 0, 0.015)
 	var top := size.y / 2.0
+	if part.has("link"):
+		_jaws(node, part)
+		return
+	if part.function == "drive":
+		_wheel(node, size, part.motor)
+		return
 	match part.definition:
 		"wedge", "flipper":
 			_ramp(node, size, part.definition == "flipper")
-		"drive", "torque", "sprint", "cleat":
-			_wheel(node, size, part.definition)
 		"hammer":
 			for side in [-1, 1]:
 				_box(by_id[part.parent], Vector3(side * 0.13, 0.21, -0.13), Vector3(0.065, 0.16, 0.27), _paint)
@@ -182,21 +195,18 @@ func _detail(node: Node3D, part: Dictionary) -> void:
 			_cylinder(node, Vector3.DOWN * (top + 0.018), 0.045, 0.012, _paint, 6)
 			# Identify the overturned bot without covering the surrounding components.
 			for x in [-1, 1]:
-				_box(node, Vector3(x * 0.15, -top, 0), Vector3(0.055, 0.025, 0.42), _paint)
+				_box(node, Vector3(x * 0.15, -top, 0), Vector3(0.055, 0.025, 0.42), _team)
 			_box(node, Vector3(0, top, 0), size * Vector3(0.90, 0.07, 0.93), _paint)
-			for x in [-1, 1]:
-				for z in [-0.09, 0.045]:
-					_box(node, Vector3(0.07 * x, top + 0.015, z), Vector3(0.19, 0.018, 0.064), LIGHT).rotation.y = -x * 0.55
-			for x in range(-3, 4):
-				_box(node, Vector3(x * 0.05, top + 0.014, 0.174), Vector3(0.03, 0.01, 0.055), DARK)
+			_insignia(node, top)
 		"fin":
 			_box(node, Vector3.ZERO, size * Vector3(0.24, 1, 0.94), _paint)
 			_box(node, Vector3(0, top - 0.04, 0), Vector3(0.08, 0.04, size.z), LIGHT)
 		_:
 			var armor: bool = part.function == "armor"
 			var color := STEEL if armor else GUNMETAL
-			if part.definition == "composite":
-				color = DARK
+			match PartCatalog.PARTS[part.definition].get("material", ""):
+				"carbon": color = DARK
+				"ceramic": color = Color("ddd6b8")
 			_case(node, size, color)
 			if armor:
 				# Recessed skirt, lower bright return and paired diagonal ribs.
@@ -216,6 +226,94 @@ func _detail(node: Node3D, part: Dictionary) -> void:
 				_cylinder(node, Vector3(side * (size.x / 2.0 - 0.046), top + 0.01, side * (size.z / 2.0 - 0.045)), 0.019, 0.016, LIGHT)
 
 
+func _jaws(node: Node3D, part: Dictionary) -> void:
+	var sizes := JawMotion.sizes(part)
+	var frames := JawMotion.poses(part, 0.0)
+	for i in sizes.size():
+		var link := Node3D.new()
+		link.name = "Link%d" % i
+		node.add_child(link)
+		link.transform = part.transform.affine_inverse() * frames[i]
+		var size := sizes[i]
+		if i % 2 == 1:
+			_box(link, Vector3.ZERO, size, GUNMETAL)
+			_box(link, Vector3.UP * 0.05, size * Vector3(0.72, 0.09, 0.88), _paint)
+			var pivot := Vector3.BACK * size.z * 0.5
+			var pin := _cylinder(link, pivot, 0.075, 0.165, STEEL, 10)
+			if part.weapon != "clamp":
+				pin.rotation.z = PI * 0.5
+			for z in [-0.16, 0.0, 0.16]:
+				_box(link, Vector3(0, 0.056, z), Vector3(0.076, 0.008, 0.056), LIGHT).rotation.y = 0.32
+		else:
+			_case(link, size, _paint)
+			var half := size * 0.5
+			if part.weapon == "clamp":
+				var side := 1.0 if i == 0 else -1.0
+				for y in [-0.065, 0, 0.065]:
+					_box(link, Vector3(side * (half.x - 0.012), y, 0), Vector3(0.03, 0.041, 0.131), LIGHT)
+			else:
+				_box(link, Vector3(0, -half.y + 0.038, 0), Vector3(size.x, 0.077, size.z), STEEL)
+				var count := 3 if part.weapon == "grappler" else 1
+				for j in count:
+					var x := (j - (count - 1) * 0.5) * 0.094
+					_box(link, Vector3(x, -0.02, 0), Vector3(0.052, size.y - 0.04, size.z + 0.009), DARK)
+
+
+func sync_links(item: RobotCondition.Module) -> void:
+	var node := by_id[item.data.id]
+	for i in item.frames.size():
+		node.get_node("Link%d" % i).transform = item.pose.affine_inverse() * item.frames[i]
+
+
+func _livery(node: Node3D, size: Vector3) -> void:
+	var top := size.y * 0.5 + 0.027
+	var patch := Vector3(size.x - 0.066, 0.009, size.z - 0.064)
+	_box(node, Vector3.UP * top, patch, _paint)
+	if _scheme.livery == "hazard":
+		for i in range(-2, 3):
+			_box(node, Vector3(0, top + 0.006, patch.z * i * 0.18),
+				Vector3(patch.x * 0.82, 0.008, patch.z * 0.09), DARK).rotation.y = minf(0.43, patch.z / patch.x * 0.12)
+	else:
+		for side in [-1, 1]:
+			_box(node, Vector3(side * patch.x * 0.18, top + 0.006, 0), patch * Vector3(0.14, 0.86, 1), LIGHT)
+
+
+func _insignia(node: Node3D, top: float) -> void:
+	# Slot colour survives even identical custom coats and inverted poses.
+	if _scheme.paint != "team":
+		for side in [-1, 1]:
+			_box(node, Vector3(side * 0.205, top + 0.017, 0), Vector3(0.055, 0.018, 0.47), _team)
+	var ink := DARK if _paint.get_luminance() > 0.75 else LIGHT
+	var center := Vector3(0, top + 0.015, -0.056)
+	match _scheme.decal:
+		"arrows":
+			for x in [-1, 1]:
+				for z in [-0.09, 0.045]:
+					_box(node, Vector3(0.07 * x, top + 0.015, z), Vector3(0.19, 0.018, 0.064), ink).rotation.y = -x * 0.55
+		"star":
+			for i in 4:
+				_box(node, center, Vector3(0.30, 0.018, 0.055), ink).rotation.y = PI * i / 4
+		"bolt":
+			_box(node, center, Vector3(0.168, 0.018, 0.05), ink)
+			for side in [-1, 1]:
+				_box(node, center + Vector3(0, 0, 0.067 * side), Vector3(0.06, 0.018, 0.19), ink).rotation.y = -0.77
+	if _scheme.sponsor == "":
+		for x in range(-3, 4):
+			_box(node, Vector3(x * 0.05, top + 0.014, 0.174), Vector3(0.03, 0.01, 0.055), DARK)
+		return
+	_box(node, Vector3(0, top + 0.018, 0.174), Vector3(0.337, 0.014, 0.137), DARK)
+	for side in [-1, 1]:
+		_box(node, Vector3(0.133 * side, top + 0.027, 0.174), Vector3(0.026, 0.006, 0.109), _team).rotation.y = -0.24
+	var stencil := Label3D.new()
+	stencil.text = SponsorBook.STAMPS[_scheme.sponsor]
+	stencil.font_size = 42
+	stencil.outline_size = 0
+	stencil.pixel_size = 0.0032
+	stencil.position = Vector3(0, top + 0.029, 0.174)
+	stencil.rotation.x = -PI / 2
+	node.add_child(stencil)
+
+
 func _rotor(parent: Node3D, part: Dictionary) -> Node3D:
 	var rotor := Node3D.new()
 	rotor.name = "Rotor"
@@ -224,17 +322,17 @@ func _rotor(parent: Node3D, part: Dictionary) -> Node3D:
 	return rotor
 
 
-func _wheel(node: Node3D, size: Vector3, drive: String) -> void:
+func _wheel(node: Node3D, size: Vector3, motor: Dictionary) -> void:
 	_box(node, Vector3.ZERO, size * Vector3(0.7, 0.48, 1), GUNMETAL)
 	var hub := Node3D.new()
 	hub.name = "Hub"
 	node.add_child(hub)
 	_cylinder(hub, Vector3.ZERO, 0.226, size.x * 0.95, RUBBER).rotation.z = PI / 2.0
-	var lugs: int = {"sprint": 24, "drive": 16, "torque": 12, "cleat": 10}[drive]
+	var lugs: int = motor.lugs
 	for i in lugs:
 		var angle := i * TAU / lugs
 		var pos := Vector3.UP.rotated(Vector3.RIGHT, angle) * 0.231
-		var tread := STEEL if drive == "cleat" else DARK
+		var tread := STEEL if motor.metal else DARK
 		for side in [-1, 1]:
 			var pad := _box(hub, pos + Vector3.RIGHT * side * size.x * 0.24,
 				Vector3(size.x * 0.47, 0.038, 0.77 / lugs), tread)
@@ -242,12 +340,12 @@ func _wheel(node: Node3D, size: Vector3, drive: String) -> void:
 	for side in [-1, 1]:
 		var x: float = side * size.x / 2.0
 		_cylinder(hub, Vector3(x, 0, 0), 0.15, 0.016, STEEL).rotation.z = PI / 2.0
-		_cylinder(hub, Vector3(x, 0, 0), 0.11, 0.024, _paint).rotation.z = PI / 2.0
+		_cylinder(hub, Vector3(x, 0, 0), 0.11, 0.024, _team).rotation.z = PI / 2.0
 		_cylinder(hub, Vector3(x, 0, 0), 0.05, 0.032, DARK, 6).rotation.z = PI / 2.0
 		for i in 5:
 			var bolt := Vector3(x, 0.078, 0).rotated(Vector3.RIGHT, i * TAU / 5)
 			_cylinder(hub, bolt, 0.016, 0.036, LIGHT, 6).rotation.z = PI / 2.0
-		_box(node, Vector3(0, 0.06, side * (size.z * 0.5 - 0.055)), Vector3(size.x, 0.14, 0.10), STEEL)
+		_box(node, Vector3(0, 0.06, side * (size.z * 0.5 - 0.055)), Vector3(size.x, 0.14, 0.10), STEEL if _scheme.paint == "team" else _team)
 
 
 func _ramp(node: Node3D, size: Vector3, active: bool) -> void:

@@ -17,7 +17,9 @@ const GROUPS := {
 	"Weapons": ["wedge", "flipper", "horizontal", "vertical", "lifter"],
 	"Sockets": ["mount", "port", "duplex", "fork", "saw", "flame", "hammer"],
 	"Armor": ["skin", "plate", "composite", "bulkhead", "flex", "cage"],
-	"Drive": ["drive", "sprint", "torque", "cleat"],
+	"Drive": ["drive", "sprint", "torque", "cleat", "flux", "eco"],
+	"Panels": ["steel_light", "steel_heavy", "carbon_light", "carbon_heavy", "ceramic_light", "ceramic", "ceramic_heavy"],
+	"Jaws": ["press", "pincer", "hook"],
 }
 
 var back: Button
@@ -27,6 +29,11 @@ var slot: OptionButton
 var save: Button
 var load_build: Button
 var test: Button
+var setup: Button
+var paint: Button
+var trial: Button
+var catalog: VBoxContainer
+var config := SetupPanel.new()
 var categories: Array[Button] = []
 var palette: Dictionary[String, Button] = {}
 var brush: Label
@@ -75,7 +82,13 @@ func build(root: Control, unrestricted := false) -> void:
 	_header(content, unrestricted)
 	var main := _row(content, 12)
 	main.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_catalog(_panel(main, 254))
+	var left := _panel(main, 254)
+	catalog = _vbox(left, 4)
+	catalog.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_catalog(catalog)
+	left.add_child(config)
+	config.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	config.build(self)
 	var bench := _vbox(main, 6)
 	bench.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_workbench(bench)
@@ -137,11 +150,12 @@ func _catalog(left: VBoxContainer) -> void:
 		tab.toggle_mode = true
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		categories.append(tab)
-	var items := _vbox(left, 4)
+	var items := _vbox(left, 3)
 	for group in GROUPS.values():
 		for id in group:
 			var def: Dictionary = PartCatalog.PARTS[id]
 			var item := _button(items, def.label)
+			item.custom_minimum_size.y = 30
 			item.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			item.toggle_mode = true
 			var dimensions := ("PIVOT" if def.plug == "striker" else str(def.plug).to_upper()) if def.has("plug") else "%d × %d" % [def.cells.x, def.cells.y]
@@ -171,13 +185,20 @@ func _workbench(bench: VBoxContainer) -> void:
 	balance.button_pressed = true
 	balance.tooltip_text = "Show the center of mass on the deck"
 	view_angle = _button(tools, "View  [V]")
+	var actions := _row(bench, 6)
+	setup = _button(actions, "Frame & drive  [T]")
+	paint = _button(actions, "Paint  [P]")
+	trial = _button(actions, "Road test  [D]")
+	trial.tooltip_text = "Automatic turn, acceleration and wall-load endurance test"
+	for action in [setup, paint, trial]:
+		action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	deck.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	bench.add_child(deck)
 	hint = _label(bench, "", TEXT, 15)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.custom_minimum_size.y = 26
 	hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	var keys := _label(bench, "Arrows  Move   ·   Enter/A  Fit   ·   Q/E  Parts   ·   Right click  Remove   ·   LB/RB  Menu/deck", MUTED, 14)
+	var keys := _label(bench, "Arrows  Move   ·   Enter/A  Fit   ·   Q/E  Parts   ·   LB/RB  Menu/deck", MUTED, 14)
 	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 

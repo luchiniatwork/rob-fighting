@@ -5,11 +5,14 @@ extends Node3D
 var exposed := false
 
 
-static func mount(module: Node3D, part: Dictionary) -> ModuleScars:
+static func mount(module: Node3D, part: Dictionary, shape_index := 0) -> ModuleScars:
 	var scar := ModuleScars.new()
 	scar.name = "Tear"
 	var size: Vector3 = part.size
 	var anchor := module
+	if part.has("link"):
+		anchor = module.get_node("Link%d" % shape_index)
+		size = JawMotion.sizes(part)[shape_index]
 	var point := Vector3.UP * (size.y * 0.5 + 0.022)
 	match part.definition:
 		"flipper", "wedge", "lifter":
@@ -22,9 +25,6 @@ static func mount(module: Node3D, part: Dictionary) -> ModuleScars:
 			point = Vector3(0.09, 0.076, 0.12)
 		"horizontal":
 			point = Vector3(0, 0.011, 0.13)
-		"drive", "cleat", "sprint", "torque":
-			# A stationary end of the cassette, not a floating patch over the tyre.
-			point = Vector3(0, 0.132, size.z * 0.5 - 0.063)
 		"mount", "port":
 			point.y -= 0.012
 		"duplex":
@@ -33,6 +33,8 @@ static func mount(module: Node3D, part: Dictionary) -> ModuleScars:
 			point.y += 0.016
 		"flame", "fin":
 			point.y -= 0.021
+	if part.function == "drive":
+		point = Vector3(0, 0.132, size.z * 0.5 - 0.063)
 	anchor.add_child(scar)
 	scar.position = point
 	var span := minf(size.x, size.z)

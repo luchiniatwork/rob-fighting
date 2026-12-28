@@ -87,7 +87,8 @@ func _position_camera() -> void:
 	var bounds := AABB(-PartCatalog.HULL / 2.0, PartCatalog.HULL)
 	if _spec != null:
 		for part in _spec.parts:
-			bounds = bounds.merge(part.transform * AABB(-part.size / 2.0, part.size))
+			for box in JawMotion.parked_boxes(part):
+				bounds = bounds.merge(box)
 	var target := bounds.get_center()
 	var offsets := [Vector3(0, 5, 3.25), Vector3(2.85, 3.6, 3.4), Vector3(0, 5, 0.01)]
 	_camera.look_at_from_position(target + offsets[_angle], target)
@@ -141,17 +142,24 @@ func _cell_at(point: Vector2) -> Vector2i:
 	return Vector2i((Vector2(hit.x, hit.z) / CELL + Vector2(GRID) * 0.5).floor())
 
 
-func _pick_part(point: Vector2) -> String:
-	var start := _camera.project_ray_origin(point)
-	var ray := _camera.project_ray_normal(point)
+func _pick_part(pixel: Vector2) -> String:
+	var start := _camera.project_ray_origin(pixel)
+	var ray := _camera.project_ray_normal(pixel)
 	var nearest := INF
 	var id := ""
 	for part in _spec.parts:
-		var bounds: AABB = part.transform * AABB(-part.size * 0.5, part.size)
-		var hit: Variant = bounds.intersects_ray(start, ray)
-		if hit != null and start.distance_to(hit) < nearest:
-			nearest = start.distance_to(hit)
-			id = part.id
+		var poses: Array[Transform3D] = [part.transform]
+		var sizes: Array[Vector3] = [part.size]
+		if part.has("link"):
+			poses = JawMotion.poses(part, 0.0)
+			sizes = JawMotion.sizes(part)
+		for i in poses.size():
+			var inverse := poses[i].affine_inverse()
+			var bounds := AABB(-sizes[i] * 0.5, sizes[i])
+			var point: Variant = bounds.intersects_ray(inverse * start, inverse.basis * ray)
+			if point != null and (inverse * start).distance_to(point) < nearest:
+				nearest = (inverse * start).distance_to(point)
+				id = part.id
 	return id
 
 
@@ -232,12 +240,20 @@ func _draw_marks() -> void:
 	for y in GRID.y:
 		var p := screen_point(Vector2i(-2, y))
 		_overlay.draw_string(font, p + Vector2(-6, 5), str(y + 1), HORIZONTAL_ALIGNMENT_CENTER, 14, 14, ink)
+	if _spec.outline != "open":
+		for x in GRID.x:
+			for y in GRID.y:
+				var cell := Vector2i(x, y)
+				if not PartCatalog.allowed(_spec.outline, cell):
+					var p := screen_point(cell)
+					_overlay.draw_line(p - Vector2(6, 6), p + Vector2(6, 6), ink, 2.0, true)
+					_overlay.draw_line(p - Vector2(-6, 6), p + Vector2(-6, 6), ink, 2.0, true)
 	if not _selected.is_empty():
 		for part in _spec.parts:
 			if part.id == _selected:
-				var bounds: AABB = part.transform * AABB(-part.size / 2.0, part.size)
-				var center := bounds.get_center() + Vector3.UP * (bounds.size.y / 2.0 + 0.01)
-				_outline(center, bounds.size.x, bounds.size.z, AMBER)
+				for bounds in JawMotion.parked_boxes(part):
+					var center := bounds.get_center() + Vector3.UP * (bounds.size.y / 2.0 + 0.01)
+					_outline(center, bounds.size.x, bounds.size.z, AMBER)
 	if _brush_size != Vector2i.ZERO:
 		_outline(PartCatalog.center(cursor, _brush_size), _brush_size.x * CELL, _brush_size.y * CELL, MINT if _allowed else BAD)
 	elif has_focus():

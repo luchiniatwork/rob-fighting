@@ -2,10 +2,12 @@ class_name Workshop
 extends Control
 
 signal test_requested(spec: RobotSpec)
+signal trial_requested(spec: RobotSpec)
 signal exit_requested
 
 ## Only the Free Mode sandbox opts out, before entering the tree.
 var unrestricted_sandbox := false
+var brands := SponsorBook.OFFERS.keys()
 var extra_plans: Array[RobotBlueprint] = []
 var ui := WorkshopView.new()
 var _draft := RobotBlueprint.starter()
@@ -41,6 +43,11 @@ func _ready() -> void:
 		ui.preset.add_item("Class / " + design.display_name)
 	ui.back.pressed.connect(exit_requested.emit)
 	ui.test.pressed.connect(test_current)
+	ui.trial.pressed.connect(_trial)
+	ui.setup.pressed.connect(_settings.bind(false))
+	ui.paint.pressed.connect(_settings.bind(true))
+	ui.config.changed.connect(_configure)
+	ui.config.closed.connect(_parts)
 	ui.title.text_changed.connect(_rename)
 	ui.title.text_submitted.connect(func(_text: String): ui.deck.grab_focus())
 	ui.title.focus_exited.connect(func(): ui.title.text = _draft.display_name)
@@ -74,7 +81,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	match event.button_index:
 		JOY_BUTTON_B:
-			if _brush != "" or _selected != "" or ui.title.has_focus():
+			if ui.config.visible:
+				_parts()
+			elif _brush != "" or _selected != "" or ui.title.has_focus():
 				_select("")
 			else:
 				exit_requested.emit()
@@ -88,7 +97,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo or not is_visible_in_tree():
 		return
-	if ui.title.has_focus():
+	if ui.title.has_focus() or ui.config.custom.has_focus():
 		if event.keycode == KEY_ESCAPE:
 			ui.deck.grab_focus()
 			get_viewport().set_input_as_handled()
@@ -98,11 +107,17 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif not event.ctrl_pressed and not event.alt_pressed:
 		match event.keycode:
 			KEY_ESCAPE:
-				if _brush != "" or _selected != "":
+				if ui.config.visible:
+					_parts()
+				elif _brush != "" or _selected != "":
 					_select("")
 				else:
 					exit_requested.emit()
+			KEY_T: _settings(false)
+			KEY_P: _settings(true)
+			KEY_D: _trial()
 			KEY_Q, KEY_E:
+				_parts()
 				var ids := PartCatalog.PARTS.keys()
 				var step := 1 if event.keycode == KEY_E else -1
 				var start := ids.find(_brush) if _brush != "" else (-1 if step > 0 else 0)
@@ -119,6 +134,57 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	else:
 		return
 	get_viewport().set_input_as_handled()
+
+
+func _settings(paint: bool) -> void:
+	_brush = ""
+	_socket = ""
+	ui.catalog.hide()
+	ui.config.open(paint, _selected, _draft, brands)
+	_refresh_tools()
+
+
+func _parts() -> void:
+	ui.config.hide()
+	ui.catalog.show()
+	ui.deck.grab_focus()
+
+
+func _configure(field: String, value: String, source: Control) -> void:
+	var next := _draft.copy()
+	match field:
+		"scope":
+			ui.config.drive_id = value
+			ui.config.refresh(_draft, brands)
+			return
+		"outline":
+			next.outline = value
+		"gear", "tyre":
+			for part in next.parts:
+				if PartCatalog.PARTS[part.definition].function != "drive":
+					continue
+				if ui.config.drive_id != "" and part.id != ui.config.drive_id:
+					continue
+				var setting: Dictionary = next.tuning.get(part.id, {"gear": "stock", "tyre": "stock"})
+				setting[field] = value
+				if setting.gear == "stock" and setting.tyre == "stock":
+					next.tuning.erase(part.id)
+				else:
+					next.tuning[part.id] = setting
+		_:
+			next.finish[field] = value
+	if not next.valid_options():
+		_notify("Enter six hex digits for paint. Example: 36a284.", true)
+	else:
+		_commit_fit(next, _selected)
+	ui.config.refresh(_draft, brands)
+	source.grab_focus()
+
+
+func _trial() -> void:
+	var spec := RobotAssembly.build(_draft, not unrestricted_sandbox)
+	if spec:
+		trial_requested.emit(spec)
 
 
 func _rename(value: String) -> void:
@@ -277,6 +343,7 @@ func _choose_socket(index: int) -> void:
 		_select(child.id)
 		return
 	_socket = socket
+	_parts()
 	_show_category(3)
 	_notify("Choose a compatible tool for the %s socket from Parts." % socket)
 
@@ -374,6 +441,9 @@ func _refresh() -> void:
 	ui.state.tooltip_text = "\n".join(_report.errors)
 	ui.test.disabled = not ready
 	ui.save.disabled = not ready
+	ui.trial.disabled = not ready
+	if ui.config.visible:
+		ui.config.refresh(_draft, brands)
 	_refresh_tools()
 
 
@@ -405,7 +475,7 @@ func _refresh_tools() -> void:
 	if not entry.is_empty():
 		var def: Dictionary = PartCatalog.PARTS[entry.definition]
 		ui.selected.text = "%s   /   %s" % [def.label, entry.id]
-		ui.details.text = "%s  ·  %s\n%s" % [def.function.capitalize(), entry.socket if entry.parent != "" else "%d°" % (entry.turns * 90), _description(def)]
+		ui.details.text = "%s  ·  %s\n%s" % [def.function.capitalize(), entry.socket if entry.parent != "" else "%d°" % (entry.turns * 90), _description(def, _draft.tuning.get(entry.id, {}))]
 	for i in ui.sockets.size():
 		ui.sockets[i].visible = i < sockets.size()
 		if i < sockets.size():
@@ -420,12 +490,16 @@ func _refresh_tools() -> void:
 		_notify(_report.errors[0], true)
 
 
-func _description(def: Dictionary) -> String:
+func _description(def: Dictionary, tuning: Dictionary = {}) -> String:
 	var kg: float = _report.cap_kg * def.weight / 1000.0
 	var watts: int = def.get("supply", 0) - def.get("watts", 0)
 	var hint: String = def.get("hint", "")
 	if def.function == "drive":
-		hint = "%d N thrust   ·   %.1f m/s" % [def.thrust, def.speed]
+		var motor := PartCatalog.motor(def, tuning)
+		watts = -motor.watts
+		hint = "%.0f N  ·  %.1f m/s  ·  %d:1  ·  %s" % [motor.thrust, motor.speed, PartCatalog.GEARS[tuning.get("gear", "stock")].ratio, tuning.get("tyre", "stock")]
+	elif def.has("mm"):
+		hint = "%s  ·  %d mm" % [def.material.capitalize(), def.mm]
 	return "%s  ·  $%d  ·  %+d W\n%d armor  ·  %.2f m high" % [PartCatalog.weight_text(kg), def.cost, watts, def.armor, def.height if def.has("height") else def.size.y] \
 		+ ("\n" + hint if hint else "")
 
@@ -437,7 +511,7 @@ func _preview(cell: Vector2i) -> void:
 	if _brush == "":
 		ui.hint.text = "Click to inspect  ·  Select a part from the rack to fit it"
 	elif PartCatalog.PARTS[_brush].has("plug"):
-		ui.hint.text = "Click an edge-facing arm base for the hammer" if _brush == "hammer" else "Click a base, fork or post to attach %s" % PartCatalog.PARTS[_brush].label
+		ui.hint.text = "Choose an edge-facing arm base" if PartCatalog.PARTS[_brush].plug in ["striker", "jaw"] else "Click a base, fork or post to attach %s" % PartCatalog.PARTS[_brush].label
 	else:
 		footprint = PartCatalog.footprint(_brush, _turns)
 		var next := _draft.copy()

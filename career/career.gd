@@ -150,6 +150,7 @@ func _workshop() -> void:
 	practice = PRACTICE.instantiate()
 	practice.settings = settings
 	var editor := practice.get_node("Workshop") as Workshop
+	editor.brands = club.brands()
 	editor.set_blueprint(club.plan())
 	var division: String = club.state.division
 	var starter: String = CareerTour.CLASSES[division].kit
@@ -232,7 +233,7 @@ func _start_match(loan: bool) -> void:
 		rival = RobotBlueprint.starter("wedge", "antweight")
 		rival.display_name = CareerTour.RIVALS.zip.name
 	else:
-		left = CareerGarage.build(club.team(), club.state.pending.serials)
+		left = CareerGarage.build(club.team(), club.state.pending.serials, club.brands())
 		rival = club.rival_plan()
 	view.hide()
 	bout = MATCH.instantiate()

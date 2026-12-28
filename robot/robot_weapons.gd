@@ -34,6 +34,14 @@ static func advance(body: Fighter, delta: float) -> void:
 			continue
 		if power <= 0.0:
 			continue
+		if part.has("link"):
+			item.firing = held
+			if not held or not item.gripping:
+				item.stroke = move_toward(item.stroke, float(held), part.link.rate * delta * power)
+			item.frames = JawMotion.poses(part, item.stroke)
+			item.pose = JawMotion.center(part, item.frames)
+			item.load = 1.0 if item.gripping and held else _stroke_load(item, held)
+			continue
 		if part.function == "arm":
 			item.stroke = move_toward(item.stroke, float(held), delta * 3.2 * power)
 			item.pose = ToolMotion.arm_pose(part, item.stroke)
@@ -126,7 +134,11 @@ static func contacts(body: Fighter, rival: Fighter, delta: float) -> Array[Comba
 		if not item.intact():
 			continue
 		var hit: CombatImpact
-		if item.data.weapon == "flame":
+		if item.data.has("link"):
+			item.gripping = false
+			if close and item.firing:
+				hit = _squeeze(item, body, rival)
+		elif item.data.weapon == "flame":
 			hit = _heat(item, now * item.pose, rival, volumes, delta)
 		elif close and item.data.weapon == "hammer" and item.firing:
 			hit = _smash(item, body, rival, before, now, volumes)
@@ -138,6 +150,43 @@ static func contacts(body: Fighter, rival: Fighter, delta: float) -> Array[Comba
 			item.hits += 1
 			hits.append(hit)
 	return hits
+
+
+# Query the live tooth boxes only. The beams can push physically, but
+# cannot grip through an opening. No joint, stored target or remote damage:
+# losing overlap, power, the parent, or the trigger releases pressure.
+static func _squeeze(item: RobotCondition.Module, body: Fighter, rival: Fighter) -> CombatImpact:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.collision_mask = Fighter.BOT_LAYER
+	query.exclude = [body.get_rid()]
+	var space := body.get_world_3d().direct_space_state
+	var frame: Basis = body.global_basis * item.data.pivot.basis
+	var output := body.condition.power * item.integrity()
+	var strike: CombatImpact
+	for piece in body.hull.moving:
+		if piece.item != item or piece.link_index % 2 != 0:
+			continue
+		query.shape = piece.node.shape
+		query.transform = piece.node.global_transform
+		var hit := space.get_rest_info(query)
+		if hit.is_empty() or hit.rid != rival.get_rid():
+			continue
+		item.gripping = true
+		var point: Vector3 = hit.point
+		var pressure := -frame.y
+		match item.data.weapon:
+			"clamp": pressure = frame.x * (1.0 if piece.link_index == 0 else -1.0)
+			"grappler": pressure = (frame.z + frame.y * 0.22).normalized()
+		var limit: float = item.data.link.force * output
+		var slip := (body.linear_velocity - rival.linear_velocity).slide(pressure)
+		var force := pressure * limit + (slip * 45.0).limit_length(limit * 0.8)
+		rival.apply_force(force, point - rival.global_position)
+		body.apply_force(-force, point - body.global_position)
+		if item.cooldown <= 0.0:
+			item.cooldown = 0.20
+			strike = CombatImpact.new(item.data.weapon, point, -hit.normal,
+				item.data.link.damage * output, Vector3.ZERO, item.data.id)
+	return strike
 
 
 # Commit to one arc, even on a tap. Sweep the hammer face between physical

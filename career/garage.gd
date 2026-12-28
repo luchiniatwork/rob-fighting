@@ -72,8 +72,10 @@ static func quote(division: String, team: Dictionary) -> Dictionary:
 		"parts_cost": parts_cost, "service": service}
 
 
-static func build(team: Dictionary, serials: Dictionary) -> RobotSpec:
+static func build(team: Dictionary, serials: Dictionary, brands: Array = []) -> RobotSpec:
 	var spec := RobotAssembly.build(RobotBlueprint.from_dict(team.plan))
+	if spec.finish.sponsor not in brands:
+		spec.finish.sponsor = ""
 	# Only the disposable match spec is derated. The definition, workshop
 	# preview and any other copy of this part keep their original armor.
 	for part in spec.parts:

@@ -19,6 +19,7 @@ var _alert: Array[Label] = []
 var _until: Array[float] = [0.0, 0.0]
 var _damage_text: Array[String] = ["", ""]
 var _timer: Label
+var _readings: Array[Label] = []
 var _mode: Label
 var _drive: Label
 var _actions: Label
@@ -169,6 +170,52 @@ func begin(specs: Array[RobotSpec], local: bool, count_s := CombatMatch.COUNT) -
 		_title[slot].text = "%s   /   %s" % [_tag(slot), specs[slot].display_name.to_upper()]
 
 
+func show_trial(trial: DriveTrial) -> void:
+	if _readings.is_empty():
+		var board := PanelContainer.new()
+		add_child(board)
+		board.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+		board.offset_top = 110
+		board.offset_left = -464
+		board.offset_right = 464
+		board.add_theme_stylebox_override("panel", WorkshopView._box(INK, MUTED, 12))
+		var grid := GridContainer.new()
+		grid.columns = 7
+		grid.add_theme_constant_override("v_separation", 6)
+		board.add_child(grid)
+		for i in 28:
+			var label := Label.new()
+			grid.add_child(label)
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			label.add_theme_color_override("font_color", [MUTED, HOT, TEAM[0], Color.WHITE][i / 7])
+			_readings.append(label)
+		var titles := ["ROAD TEST", "Launch m/s²", "Turn rad/s", "Thrust N", "Draw W", "Stall %", "Runtime s"]
+		for i in titles.size():
+			_readings[i].text = titles[i]
+	_mode.text = "ROAD TEST"
+	_timer.text = "%d:%02d" % [int(trial.elapsed) / 60, int(trial.elapsed) % 60]
+	_title[1].text = "IDLE TARGET"
+	_actions.text = "Auto drive · Tools idle      ~  Projected from 2 s wall sample      R / Start  Repeat      Esc / Y  Workshop"
+	_drive.text = "Turning in place" if trial.turning else "Reverse launch   /   Holding against the wall until the pack runs out"
+	if trial.done:
+		_drive.text = "Pack empty   /   %.2f Wh used   ·   %.1f W run mean   ·   Table shows the 2 s wall sample" % [trial.measured.energy_wh, trial.measured.mean_w]
+	var rows := [trial.predicted, trial.measured, trial.previous]
+	for row in 3:
+		var values: Dictionary = rows[row]
+		var base := (row + 1) * 7
+		_readings[base].text = ["Predicted", "Measured", "Previous"][row]
+		var fields := ["accel", "turn", "force", "watts", "stall_pct", "runtime"]
+		for i in fields.size():
+			var field: String = fields[i]
+			var reading := "—"
+			if values.has(field):
+				reading = ("%.2f" if i < 2 else "%.1f") % values[field]
+			elif field == "runtime" and values.has("projected"):
+				reading = "~ %.1f" % values.projected
+			_readings[base + 1 + i].text = reading
+
+
 func lesson_mode() -> void:
 	_mode.text = "PIT SCHOOL"
 	_tags[1].text = "TARGET"
@@ -251,6 +298,8 @@ func _status(body: Fighter) -> String:
 			state = "Offline"
 		elif item.stalled:
 			state = "STALL"
+		elif part.has("link"):
+			state = "Grip" if item.gripping else ("%d%%" % roundi(item.stroke * 100) if item.stroke else "Hold")
 		elif part.weapon == "hammer":
 			state = "Strike" if item.firing else ("%.1fs" % item.cooldown if item.cooldown > 0 else "Ready")
 		elif part.weapon == "lifter":

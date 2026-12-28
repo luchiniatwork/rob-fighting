@@ -17,6 +17,9 @@ static func preview(draft: RobotBlueprint, enforce_cap: bool = true) -> Dictiona
 	var spec := RobotSpec.new()
 	report.spec = spec
 	spec.display_name = draft.display_name
+	if draft.valid_options():
+		spec.finish = draft.finish.duplicate()
+		spec.outline = draft.outline
 	spec.hull_size = PartCatalog.HULL
 	spec.parts.assign(report.records)
 	spec.mass = 0.0
@@ -29,9 +32,8 @@ static func preview(draft: RobotBlueprint, enforce_cap: bool = true) -> Dictiona
 		spec.mass += part.mass
 		spec.center_of_mass += part.transform.origin * part.mass
 		if part.function == "drive":
-			var def: Dictionary = PartCatalog.PARTS[part.definition]
-			thrust += def.thrust
-			speeds += def.speed
+			thrust += part.motor.thrust
+			speeds += part.motor.speed
 			drives += 1
 		if part.weapon != "" and (spec.weapon in [&"", &"wedge"] or part.weapon == "flipper"):
 			spec.weapon = StringName(part.weapon)
@@ -40,10 +42,15 @@ static func preview(draft: RobotBlueprint, enforce_cap: bool = true) -> Dictiona
 
 	var inertia := 0.0
 	for part in spec.parts:
-		inertia += moment(part.mass, part.size, part.transform, spec.center_of_mass).y
+		inertia += part_moment(part, part.transform, spec.center_of_mass).y
 	report.inertia = inertia
+	# Approximate dry grip using static load per installed strut.
+	var available := 0.0
+	for part in spec.parts:
+		if part.function == "drive":
+			available += minf(part.motor.thrust, spec.mass / drives * 9.8 * part.motor.grip)
 	var traction := _traction(spec.center_of_mass)
-	spec.acceleration = clampf(traction * thrust / maxf(1.0, spec.mass), 0.0, 24.0)
+	spec.acceleration = clampf(traction * available / maxf(1.0, spec.mass), 0.0, 24.0)
 	spec.top_speed = speeds / maxi(drives, 1)
 	spec.turn_rate = turn_limit(thrust, spec.center_of_mass, inertia)
 	return report
@@ -55,6 +62,18 @@ static func _traction(center: Vector3) -> float:
 
 static func turn_limit(thrust: float, center: Vector3, yaw_inertia: float) -> float:
 	return clampf(0.08 * _traction(center) * thrust / maxf(yaw_inertia, 1.0), 0.0, 4.8)
+
+
+# Share the module mass equally across the parked beams and teeth.
+static func part_moment(part: Dictionary, pose: Transform3D, center: Vector3) -> Vector3:
+	if not part.has("link"):
+		return moment(part.mass, part.size, pose, center)
+	var frames := JawMotion.poses(part, 0.0)
+	var sizes := JawMotion.sizes(part)
+	var combined := Vector3.ZERO
+	for i in frames.size():
+		combined += moment(part.mass / frames.size(), sizes[i], frames[i], center)
+	return combined
 
 
 # Principal-axis approximation in chassis coordinates. Rotate the cuboid's

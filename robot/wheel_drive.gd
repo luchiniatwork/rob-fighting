@@ -4,7 +4,7 @@ extends RefCounted
 ## a driven wheel: riding on another fighter never restores controlled drive.
 const EXTENDED := 0.390
 const TRAVEL := 0.080
-const GRIP := 2.6
+const STALL_EFFORT := 0.6
 
 var wheels: Array[RobotCondition.Module] = []
 var top_speed := 0.0
@@ -29,7 +29,7 @@ func calibrate(body: Fighter) -> void:
 	var thrust := 0.0
 	for wheel in wheels:
 		if wheel.intact():
-			var motor: Dictionary = PartCatalog.PARTS[wheel.data.definition]
+			var motor: Dictionary = wheel.data.motor
 			speed += motor.speed
 			thrust += motor.thrust
 	top_speed = speed / maxi(body.axles.size(), 1)
@@ -98,7 +98,7 @@ func step(body: Fighter, state: PhysicsDirectBodyState3D) -> bool:
 		var pitch := frame.z.dot(normal) * 70.0 - state.angular_velocity.dot(right) * 8.0
 		var reaction := right * clampf(sprung * pitch, -moment, moment)
 		state.apply_torque(reaction)
-		var motor: Dictionary = PartCatalog.PARTS[wheel.data.definition]
+		var motor: Dictionary = wheel.data.motor
 		var output := body.condition.power * wheel.integrity()
 		var limit := minf(motor.thrust * output, sprung * 24.0)
 		var yaw_error := yaw - state.angular_velocity.y
@@ -113,7 +113,7 @@ func step(body: Fighter, state: PhysicsDirectBodyState3D) -> bool:
 		var reserve := minf(limit, absf(yaw_error) * absf(mount.x) * sprung * 5.5)
 		var drive := clampf(thrust, reserve - limit, limit - reserve) + steer
 		var lateral := -speed.dot(right) * sprung * 9.0
-		wheel.force_n = (forward * drive + right * lateral).limit_length(GRIP * support)
+		wheel.force_n = (forward * drive + right * lateral).limit_length(motor.grip * support)
 		state.apply_force(wheel.force_n, offset)
 		var net := normal * support + wheel.force_n
 		_queued_force += net
@@ -121,8 +121,8 @@ func step(body: Fighter, state: PhysicsDirectBodyState3D) -> bool:
 		var effort := absf(forward.dot(wheel.force_n)) / maxf(1.0, motor.thrust)
 		var request := maxf(absf(command.throttle), absf(command.steering))
 		var speed_ratio := clampf(absf(speed.dot(forward)) / motor.speed, 0.0, 1.0)
-		var loaded := request > 0.5 and speed_ratio < 0.08 and effort > 0.6 * output and output > 0
+		var loaded := request > 0.5 and speed_ratio < 0.08 and effort > STALL_EFFORT * output and output > 0
 		wheel.load_s = wheel.load_s + state.step if loaded else 0.0
 		wheel.stalled = wheel.load_s > 0.3
-		wheel.load = clampf(effort + 0.25 * speed_ratio * request, 0.0, 1.0) if output > 0 else 0.0
+		wheel.load = clampf(effort + 0.25 * speed_ratio * request * motor.loss, 0.0, 1.0) if output > 0 else 0.0
 	return grounded

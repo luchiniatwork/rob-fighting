@@ -86,6 +86,23 @@ func _drive(driver: Fighter, opponent: Fighter, delta: float) -> CombatCommand:
 			continue
 		var pose := driver.global_transform * item.pose
 		var aim := pose.affine_inverse() * opponent.global_position
+		if item.data.has("link"):
+			var hinge: Transform3D = driver.global_transform * item.data.pivot
+			var target := hinge.affine_inverse() * opponent.global_position
+			# Slow down before overrunning a long stroke. Aim to put the
+			# teeth over the front half of the opponent, not its far side.
+			if item.gripping or (absf(target.x) < 0.9 and target.z < 0.0):
+				var gap: float = -target.z - item.data.link.length
+				var closing := maxf(0, hinge.basis.z.dot(opponent.linear_velocity - driver.linear_velocity))
+				result.throttle = minf(result.throttle, clampf(gap * 0.20, 0.18, 0.80))
+				if gap < 1.25:
+					result.trigger(item.data.group)
+				if gap < 0.45 + closing * closing / maxf(1.0, 1.8 * driver.spec.acceleration):
+					result.throttle = 0.0
+					result.brake = true
+				elif gap < 1.5:
+					result.throttle = minf(result.throttle, 0.22)
+			continue
 		match item.data.weapon:
 			"flipper":
 				if in_range:

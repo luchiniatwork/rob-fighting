@@ -67,8 +67,8 @@ func assemble(build: RobotSpec) -> void:
 		nose_length = half.z
 		var ramp: Dictionary = {}
 		for part in spec.parts:
-			var bounds: AABB = part.transform * AABB(-part.size * 0.5, part.size)
-			nose_length = maxf(nose_length, -bounds.position.z)
+			for bounds in JawMotion.parked_boxes(part):
+				nose_length = maxf(nose_length, -bounds.position.z)
 			if part.weapon in ["horizontal", "vertical"]:
 				var radius: float = part.size.x * 0.5 if part.weapon == "horizontal" else part.size.y * 0.5
 				var hub_z: float = part.transform.origin.z + PartCatalog.PARTS[part.definition].rotor_z

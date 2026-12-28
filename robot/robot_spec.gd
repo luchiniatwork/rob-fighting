@@ -4,6 +4,8 @@ extends RefCounted
 ## +Y is up, -Z is forward. All offsets are relative to the hull center.
 ## Normalize real-world divisions to a common arena scale before setting these values.
 
+var finish: Dictionary = RobotBlueprint.STANDARD.duplicate()
+var outline := "open"
 var display_name: String = "Rookie"
 var hull_size: Vector3 = Vector3(1.6, 0.52, 1.9)
 var mass: float = 20.0

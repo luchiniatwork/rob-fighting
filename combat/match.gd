@@ -17,6 +17,7 @@ var local_versus := false
 ## Set before add_child. The exit signal returns control to that host.
 var managed_round := false
 var lesson: DrivingLesson
+var trial: DriveTrial
 ## Set per scene before add_child. Standalone and official defaults stay intact.
 var duration_s := DURATION
 var count_s := COUNT
@@ -80,7 +81,7 @@ func _exit_tree() -> void:
 	machinery.stop()
 
 
-func restart() -> void:
+func restart(reverse_pass := false) -> void:
 	for body in fighters:
 		body.free()
 	fighters.clear()
@@ -114,6 +115,8 @@ func restart() -> void:
 	controls.clear_taps()
 	camera.frame(fighters, 0.0, true)
 	_hud.begin(_specs, local_versus, count_s)
+	if trial and not reverse_pass:
+		trial.reset(fighters[0])
 	if lesson:
 		lesson.reset(fighters[0].position)
 		_hud.lesson_mode()
@@ -135,6 +138,8 @@ func _pad_changed(device: int, connected: bool) -> void:
 
 func _update_legend() -> void:
 	_hud.legend(controls.pads, camera.reduced_motion, managed_round)
+	if trial:
+		_hud.show_trial(trial)
 	effects.reduced_motion = camera.reduced_motion
 	for device in arena.devices:
 		if device is SideDrum:
@@ -172,7 +177,7 @@ func _input(event: InputEvent) -> void:
 		_hud.page(-1)
 	elif (lesson or not managed_round) and (key == KEY_R or button == JOY_BUTTON_START):
 		restart()
-	elif not managed_round and (key == KEY_TAB or button == JOY_BUTTON_BACK):
+	elif not trial and not managed_round and (key == KEY_TAB or button == JOY_BUTTON_BACK):
 		local_versus = not local_versus
 		controls.switch_mode(Input.get_connected_joypads(), local_versus)
 		restart()
@@ -191,7 +196,27 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+func _run_trial(delta: float) -> void:
+	if trial.done:
+		return
+	if trial.start_reverse():
+		restart(true)
+	var body := fighters[0]
+	body.command = trial.command()
+	body.advance_tool(delta)
+	machinery.update(0, body)
+	trial.observe(body, delta)
+	if trial.done:
+		body.freeze = true
+		machinery.stop()
+	_hud.refresh(trial.elapsed, fighters, immobilized)
+	_hud.show_trial(trial)
+
+
 func _physics_process(delta: float) -> void:
+	if trial:
+		_run_trial(delta)
+		return
 	if not report.is_empty():
 		return
 	for slot in 2:

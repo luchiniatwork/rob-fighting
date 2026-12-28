@@ -11,9 +11,10 @@ class Piece:
 	var volume: RobotVolume
 	var offset: Transform3D
 	var rotor := false
+	var link_index := -1
 
 	func sync() -> void:
-		var pose := item.pose * offset
+		var pose := item.frames[link_index] if link_index >= 0 else item.pose * offset
 		if rotor:
 			pose = pose.rotated_local(Vector3.UP, item.angle)
 		if not node.transform.is_equal_approx(pose):
@@ -31,6 +32,13 @@ func _init(body: Fighter) -> void:
 	for item: RobotCondition.Module in body.condition.modules.values():
 		var part := item.data
 		var size: Vector3 = part.size
+		if part.has("link"):
+			var boxes := JawMotion.sizes(part)
+			for i in boxes.size():
+				var piece := _add(body, item, _box(boxes[i]))
+				piece.link_index = i
+				piece.sync()
+			continue
 		match part.definition:
 			"wedge", "lifter", "flipper":
 				var blade := ConvexPolygonShape3D.new()
@@ -140,7 +148,7 @@ func balance(body: Fighter) -> void:
 	var inertia := Vector3.ZERO
 	for item: RobotCondition.Module in body.condition.modules.values():
 		if item.intact():
-			inertia += RobotAssembly.moment(item.data.mass, item.data.size, _mass_pose(item), center)
+			inertia += RobotAssembly.part_moment(item.data, _mass_pose(item), center)
 	body.mass = mass
 	body.center_of_mass = center
 	body.inertia = inertia.max(Vector3.ONE * 0.01)

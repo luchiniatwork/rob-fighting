@@ -13,10 +13,13 @@ class Module:
 	var pose: Transform3D
 	var previous_pose: Transform3D
 	var volumes: Array[RobotVolume] = []
+	var frames: Array[Transform3D] = []
+	var gripping := false
 	var rotation_step := 0.0
 	var remaining: float
 	var disabled_by := ""
 	var damage_source := ""
+	var struck_shape := 0
 	var spin := 0.0
 	var angle := 0.0
 	var stroke := 0.0
@@ -44,6 +47,8 @@ class Module:
 		pose = record.transform
 		previous_pose = pose
 		remaining = record.armor
+		if record.has("link"):
+			frames = JawMotion.poses(record, 0.0)
 		if record.function == "power":
 			capacity_wh = PartCatalog.PARTS[record.definition].wh
 			charge_wh = capacity_wh
@@ -102,7 +107,7 @@ func _init(spec: RobotSpec) -> void:
 		if part.function == "power":
 			_packs.append(item)
 		if part.function == "drive":
-			_rated[_side(part)] += PartCatalog.PARTS[part.definition].thrust
+			_rated[_side(part)] += part.motor.thrust
 		if part.function in ["weapon", "arm"]:
 			tools.append(item)
 		if part.weapon in ["wedge", "flipper", "lifter"]:
@@ -131,6 +136,7 @@ func _refresh() -> void:
 			item.firing = false
 			item.stalled = false
 			item.grounded = false
+			item.gripping = false
 			item.force_n = Vector3.ZERO
 			item.load = 0.0
 		else:
@@ -149,7 +155,7 @@ func _refresh() -> void:
 				capacity_wh += item.capacity_wh
 				if item.charge_wh > 0.0:
 					_supply_w += pack.supply * item.pack_health()
-			"drive": thrust[_side(part)] += PartCatalog.PARTS[part.definition].thrust * item.integrity()
+			"drive": thrust[_side(part)] += part.motor.thrust * item.integrity()
 	# Keep enough current in reserve for all connected actuators. This
 	# limits peak output, not the energy billed to an idle motor.
 	var was_powered := power > 0.0
@@ -166,6 +172,9 @@ func _refresh() -> void:
 			# actuators spring home; never move already detached hardware.
 			if item.intact() and item.data.weapon != "lifter":
 				item.stroke = 0.0
+				if item.data.has("link"):
+					item.gripping = false
+					item.frames = JawMotion.poses(item.data, 0.0)
 				item.pose = item.data.transform
 				item.previous_pose = item.pose
 		if was_powered:
@@ -217,16 +226,25 @@ func strike(point: Vector3, incoming: Vector3, amount: float, source: String) ->
 		var depth := INF
 		# Standalone condition benches have no chassis proxies.
 		var volumes := item.volumes
+		if volumes.is_empty() and item.data.has("link"):
+			var sizes := JawMotion.sizes(item.data)
+			volumes = []
+			for i in sizes.size():
+				var link := RobotVolume.new(sizes[i])
+				link.place(item.frames[i])
+				volumes.append(link)
 		if volumes.is_empty():
 			var volume := RobotVolume.new(item.data.size, item == ramp)
 			volume.place(item.pose)
 			volumes = [volume]
-		for volume in volumes:
-			var entry: Variant = volume.cast(start, point + direction * 1.7)
-			if entry != null:
-				depth = minf(depth, start.distance_squared_to(entry))
+		var nearest := 0
+		for i in volumes.size():
+			var entry: Variant = volumes[i].cast(start, point + direction * 1.7)
+			if entry != null and start.distance_squared_to(entry) < depth:
+				depth = start.distance_squared_to(entry)
+				nearest = i
 		if depth < INF:
-			layers.append({"item": item, "depth": depth})
+			layers.append({"item": item, "depth": depth, "shape": nearest})
 	layers.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.depth < b.depth)
 	for layer in layers:
 		var item: Module = layer.item
@@ -235,6 +253,7 @@ func strike(point: Vector3, incoming: Vector3, amount: float, source: String) ->
 		var spent := minf(amount, item.remaining)
 		item.remaining -= spent
 		item.damage_source = source
+		item.struck_shape = layer.shape
 		if item.deform():
 			changed = true
 		amount -= spent
