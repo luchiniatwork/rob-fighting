@@ -14,6 +14,9 @@ func _run() -> void:
 		await _sparse_hazard(drum)
 	await _raised_blade()
 	if not capture:
+		await _stopped_flipper("wedge", 42, false)
+		await _stopped_flipper("saw", 41, false)
+		await _stopped_flipper("saw", 46, true)
 		for kind in ["wedge", "flipper"]:
 			await _ramp_contact(kind)
 		await _survivors()
@@ -25,6 +28,36 @@ func _run() -> void:
 	bout.free()
 	print("Live geometry: %d failed" % failed)
 	quit(1 if failed else 0)
+
+
+# Brake just outside the sweep or under the saws. Use only production inputs.
+func _stopped_flipper(kind: String, ticks: int, catch_expected: bool) -> void:
+	await _arena(_build("flipper"), _build(kind), 8.0, false)
+	await _wait(48)
+	var actor := bout.fighters[0]
+	var target := bout.fighters[1]
+	_key(KEY_W)
+	await _wait(ticks)
+	_key(KEY_W, false)
+	_key(KEY_F)
+	await _wait(100)
+	_key(KEY_F, false)
+	await _wait(20)
+	_check(events.is_empty() and not actor.touching_rival() and actor.linear_velocity.length() < 0.01,
+		"braked without contact before firing at %s (%d ticks)" % [kind, ticks])
+	_tap(KEY_SPACE)
+	await _wait(25)
+	_check(actor.reloading > 0.0, "flipper spends a charge even on a miss")
+	if catch_expected:
+		_check(actor.condition.ramp.hits == 1 and target.position.y > 1.0
+			and bout._score.metrics[0].weapon_hits == 1, "genuine catch lifts the overhanging saws once")
+	else:
+		_check(events.is_empty() and actor.condition.ramp.hits == 0 and target.mobile
+			and target.position.y < 0.4 and bout._score.metrics[0].damage == 0,
+			"stationary flipper cannot launch or score across the gap to " + kind)
+		if kind == "wedge":
+			await _wait(650)
+			_check(bout.report.is_empty() and bout.immobilized[1] == 0.0, "miss cannot cause a knockout")
 
 
 func _ramp_contact(kind: String) -> void:

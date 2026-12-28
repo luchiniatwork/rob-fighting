@@ -8,6 +8,7 @@ const BOT_LAYER := 4
 const CLEARANCE := 0.085
 const RELOAD := 2.25
 const SWING := 0.15
+const FLIP_ANGLE := 1.18
 const EXTENSION := 0.74
 
 var spec: RobotSpec
@@ -57,7 +58,6 @@ func assemble(build: RobotSpec) -> void:
 	var half := spec.hull_size * 0.5
 	_hinge = Vector3(0.0, -half.y - 0.04, -half.z)
 	var heel := half.y * (1.55 if spec.weapon == &"wedge" else 0.65)
-	var blade_width := spec.hull_size.x
 	if spec.has_layout():
 		running_gear = WheelDrive.new(condition)
 		hull = RobotHull.new(self)
@@ -79,14 +79,11 @@ func assemble(build: RobotSpec) -> void:
 			return
 		_hinge = ramp.transform.origin + Vector3(0, -ramp.size.y, ramp.size.z) * 0.5
 		_blade_length = ramp.size.z
-		blade_width = ramp.size.x
 		_ramp_shape = hull.ramp
 	else:
 		nose_length = half.z + EXTENSION
-		_legacy_shapes(half, blade_width, heel)
-	var sweep := BoxShape3D.new()
-	sweep.size = Vector3(blade_width, 0.65, _blade_length + 0.22)
-	_strike.shape = sweep
+		_legacy_shapes(half, spec.hull_size.x, heel)
+	_strike.shape = _ramp_shape.shape
 	_strike.collision_mask = BOT_LAYER
 	_strike.exclude = [get_rid()]
 
@@ -275,31 +272,39 @@ func _advance_ramp(ramp: RobotCondition.Module, previous: float, delta: float) -
 		if _spent:
 			# The lid is on the floor: lever the nose off it instead.
 			apply_impulse(Vector3.UP * mass * 3.7 * sqrt(strength), -global_basis.z * spec.hull_size.z * 0.41)
+	var elapsed := RELOAD - reloading
 	if ramp:
-		var elapsed := RELOAD - reloading
 		ramp.stroke = clampf(minf(elapsed / SWING, (0.55 - elapsed) / 0.4), 0.0, 1.0)
-		ramp.pose = ToolMotion.lift_pose(ramp.data, ramp.stroke, 1.18)
+		ramp.pose = ToolMotion.lift_pose(ramp.data, ramp.stroke, FLIP_ANGLE)
 		ramp.load = 1.0 if reloading > 0.0 else 0.0
-	if _spent or reloading < RELOAD - SWING:
+	if _spent or elapsed - delta * strength >= SWING:
 		return
 
-	# Sweep during extension only; at most one impulse per charge. Strike
-	# off-centre so a flank catch rolls the target instead of pitching it.
-	_strike.transform = global_transform.translated_local(hinge() + Vector3(0, 0.305, -_blade_length * 0.5))
-	for hit in get_world_3d().direct_space_state.intersect_shape(_strike):
-		var rival := hit.collider as Fighter
+	# Only the rising blade can catch a rival. Subdivide this tick's rotation
+	# so the tip moves at most 2 cm per sample, even for a thin attachment.
+	var start := maxf(0.0, elapsed - delta * strength) / SWING
+	var end := minf(1.0, elapsed / SWING)
+	var steps := ceili((end - start) * FLIP_ANGLE * _blade_length / 0.02)
+	var space := get_world_3d().direct_space_state
+	for i in steps + 1:
+		var stroke := lerpf(start, end, float(i) / maxi(steps, 1))
+		var pose := ToolMotion.lift_pose(ramp.data, stroke, FLIP_ANGLE) if ramp else \
+			_ramp_shape.transform.rotated_local(Vector3.RIGHT, stroke * FLIP_ANGLE)
+		_strike.transform = global_transform * pose
+		var hit := space.get_rest_info(_strike)
+		if hit.is_empty():
+			continue
+		var rival := instance_from_id(hit.collider_id) as Fighter
 		if not rival:
 			continue
 		var forward := -global_basis.z
-		var lever := to_global(hinge() + Vector3.FORWARD * _blade_length) - rival.global_position
-		lever = lever.slide(Vector3.UP).limit_length(0.37)
-		# The raised blade must not also collide at its parked position.
+		var point: Vector3 = hit.point
+		var lever := (point - rival.global_position).slide(Vector3.UP).limit_length(0.37)
+		# Keep the spent blade from applying a second physical impulse.
 		_ramp_shape.disabled = true
-		# Limit the actuator's tip speed against a very light opponent.
 		var load := minf(mass, rival.mass)
 		rival.apply_impulse((Vector3.UP * 5.2 + forward * 2.1) * load * sqrt(strength), lever)
 		apply_impulse(-forward * mass * 0.8, global_basis * hinge())
-		var point := to_global(hinge() + Vector3(0, 0.16, -_blade_length))
 		_flip = CombatImpact.new("flipper", point, forward, 11.0 * strength)
 		if ramp:
 			ramp.hits += 1

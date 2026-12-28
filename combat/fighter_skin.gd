@@ -225,6 +225,6 @@ func _process(delta: float) -> void:
 	var stroke := minf(elapsed / Fighter.SWING, (0.55 - elapsed) / 0.4)
 	if layout:
 		stroke = _fighter.condition.ramp.stroke
-	var angle := maxf(0.0, stroke) * 1.18
+	var angle := maxf(0.0, stroke) * Fighter.FLIP_ANGLE
 	_blade.rotation.x = _rest_angle + angle
 	_blade.position = _pivot - _pivot.rotated(Vector3.RIGHT, angle)

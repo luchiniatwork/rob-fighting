@@ -180,3 +180,16 @@ machine paths outside the repository. See the [roadmap](../ROADMAP.md) for accep
 - The rendering worktree benchmark at 1280×720 measured mean Low/High frame times of 41.77/88.96 ms
   in Foundry, 43.97/91.57 ms in Breakwater and 57.36/95.17 ms in Switchyard. High is slow on software.
   These are Xvfb and Mesa llvmpipe results, not native GPU measurements. Inputs were simulated.
+
+### Physics follow-up — Flipper contact
+
+- Independent QA confirmed all seven prior fixes, including release of the batched blade. It also found
+  a separate false knockout: at 60 Hz, wait 60 ticks from local spawn, drive Kickstand for 42 ticks,
+  brake for 100, release, wait 20 and flip. The padded targeting box launched an idle Slipstream across
+  an 8 cm gap. Driving for 41 ticks against Split Shift scored through at least 26 cm of empty space.
+- Query the actual rotating blade shape during extension and use the contact point for damage and leverage.
+  Both misses now spend the charge without scoring, moving the rival or starting a count. The 46-tick
+  approach against Split Shift still launches it once. Checked the misses headless and at 1280×720
+  with software rendering, and inspected a successful launch in a local bout.
+- All 60 live geometry checks and all 23 isolated suites passed, including the six-title career.
+  The local launch drills now fire on contact. Campaign changes adjust only player input timing.

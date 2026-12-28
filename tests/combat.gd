@@ -170,7 +170,11 @@ func _pads() -> void:
 func _strike() -> void:
 	await _wait(10)
 	_key(KEY_W)
-	await _wait(50)
+	# Fire on physical contact, not when the old padded strike box was in range.
+	for i in 90:
+		if bout.fighters[0].touching_rival():
+			break
+		await physics_frame
 	_key(KEY_SPACE)
 	await _wait(6)
 	_key(KEY_W, false)

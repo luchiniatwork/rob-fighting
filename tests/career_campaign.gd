@@ -192,7 +192,8 @@ func _drive_round() -> void:
 	if division == "antweight" and rival in ["zip", "etch"] and bout.fighters[0].spec.weapon == &"flipper":
 		await _wait(10)
 		_key(KEY_W)
-		await _wait(40) # Catch the nose before the lighter wedge rides over the jack.
+		# Catch the drum before it rides up the blade. Let the lower wedge close further.
+		await _wait(34 if rival == "etch" else 40)
 		_tap(KEY_SPACE)
 		await _wait(7)
 		_key(KEY_W, false)
@@ -213,11 +214,11 @@ func _drive_round() -> void:
 		# up the saws immediately rather than meeting a full-speed pair cold.
 		var delay: Dictionary = {
 			"antweight": {"zip": 6},
-			"beetleweight": {"latch": 12, "shear": 16},
+			"beetleweight": {"latch": 8, "shear": 16},
 			"featherweight": {"hoist": 6},
-			"lightweight": {"twin": 6, "torch": 24, "chisel": 4},
+			"lightweight": {"hoist": 4, "twin": 16, "chisel": 12},
 			"middleweight": {"morse": 6, "ballast": 6},
-			"heavyweight": {"arc": 6, "ballast": 16, "crown": 12},
+			"heavyweight": {"arc": 6, "ballast": 16, "crown": 16, "punch": 12},
 		}
 		await _wait(delay.get(division, {}).get(rival, 0))
 		if division == "beetleweight" and rival == "twin":

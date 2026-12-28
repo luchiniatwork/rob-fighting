@@ -28,7 +28,10 @@ func _ai_fight() -> void:
 	await _wait(32)
 	var wedge := bout.fighters[1]
 	_check(wedge.position.x < 2.0 and wedge.command.throttle > 0.5, "AI meets P1 head-on")
-	await _wait(3) # Catch the rising nose before it sails over the shorter, open chassis.
+	for i in 15:
+		if wedge.touching_rival():
+			break
+		await physics_frame
 	_tap(KEY_SPACE)
 	await _wait(7)
 	_key(KEY_W, false)
