@@ -3,6 +3,9 @@ extends Node3D
 
 const Metal := preload("res://combat/metal.gd")
 const LIMIT := Vector2(10.0, 7.0)
+const PIT_LIP := 6.15
+const PIT_HALF_WIDTH := 1.72
+const RING_RADIUS := 1.15
 const DECK := preload("res://combat/deck.svg")
 const BREAKWATER_DECK := preload("res://combat/breakwater.svg")
 const SWITCHYARD_DECK := preload("res://combat/switchyard.svg")
@@ -13,6 +16,11 @@ var venue := Venue.FOUNDRY
 var high_quality := false
 var hazards := false
 var drums := false
+var pits := false
+var gates := false
+var ring := false
+var finish_box := false
+var sliders: Array[TravelGate] = []
 var devices: Array[ArenaHazard] = []
 var plates: Array[LaunchPlate] = []
 
@@ -25,13 +33,32 @@ var _strip := Metal.paint(Color("bdefff"), 0.1, 1.7)
 
 func _ready() -> void:
 	_lighting()
-	_solid(self, Vector3(20, 1, 14), Vector3.DOWN * 0.5, Fighter.TRACK_LAYER)
-	var paint := Metal.paint(Color("d8dbdc"), 0.08)
-	paint.albedo_texture = [DECK, BREAKWATER_DECK, SWITCHYARD_DECK][venue]
-	paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	var floor_mesh := PlaneMesh.new()
-	floor_mesh.size = LIMIT * 2.0
-	Metal.place(self, floor_mesh, Vector3.ZERO, paint)
+	if pits:
+		_deck(Vector2(PIT_LIP, LIMIT.y))
+		for side in [-1, 1]:
+			_well(side)
+	else:
+		_deck(LIMIT)
+	if ring:
+		var mint := Metal.paint(Color("54ffc9"), 0.1, 0.95)
+		for i in 36:
+			var angle := i * TAU / 36
+			var point := Vector3(0, 0.01, RING_RADIUS).rotated(Vector3.UP, angle)
+			Metal.box(self, Vector3(0.15, 0.015, 0.08), point, mint).rotation.y = angle
+	if finish_box:
+		var line := Metal.paint(Color("54ffc9"), 0.1, 0.95)
+		for side in [-1, 1]:
+			Metal.box(self, Vector3(3, 0.01, 0.08), Vector3(4.5, 0.015, side), line)
+			Metal.box(self, Vector3(0.08, 0.01, 2), Vector3(4.5 + 1.5 * side, 0.015, 0), line)
+	if gates:
+		for side in [-1, 1]:
+			var gate := TravelGate.new()
+			gate.side = side
+			gate.place(0.0)
+			add_child(gate)
+			sliders.append(gate)
+			for i in 11:
+				Metal.box(self, Vector3(0.18, 0.012, 0.18), Vector3(gate.position.x, 0.009, i * 0.3 * side), _warning)
 	if venue == Venue.BREAKWATER:
 		_steel = Metal.paint(Color("28545d"), 0.35)
 		_strip = Metal.paint(Color("64ffdc"), 0.1, 1.2)
@@ -65,6 +92,52 @@ func _ready() -> void:
 	var gallery := ArenaGallery.new()
 	add_child(gallery)
 	gallery.build(venue, high_quality)
+
+
+func pit_out(at: Vector3) -> bool:
+	# Passing a wheel over the lip or jumping across it is not a fall.
+	return pits and at.y <= -0.55 and absf(at.z) < PIT_HALF_WIDTH \
+		and absf(at.x) >= PIT_LIP and absf(at.x) <= LIMIT.x
+
+
+# Cut both the rendered deck and the wheel-ray/collision surface into
+# matching rectangles. Keep the original venue texture registered in metres.
+func _deck(half: Vector2, center := Vector2.ZERO) -> void:
+	var at := Vector3(center.x, 0, center.y)
+	_solid(self, Vector3(half.x * 2, 1, half.y * 2), at + Vector3.DOWN * 0.5, Fighter.TRACK_LAYER)
+	var paint := Metal.paint(Color("d8dbdc"), 0.08)
+	paint.albedo_texture = [DECK, BREAKWATER_DECK, SWITCHYARD_DECK][venue]
+	paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	paint.uv1_scale = Vector3(half.x / LIMIT.x, half.y / LIMIT.y, 1)
+	var corner := (LIMIT + center - half) / (LIMIT * 2)
+	paint.uv1_offset = Vector3(corner.x, corner.y, 0)
+	var floor_mesh := PlaneMesh.new()
+	floor_mesh.size = half * 2
+	Metal.place(self, floor_mesh, at, paint)
+
+
+func _well(side: int) -> void:
+	var width := LIMIT.x - PIT_LIP
+	var x := (PIT_LIP + width * 0.5) * side
+	var edge := PIT_LIP * side
+	var lamp := Metal.paint(Color("ff4852"), 0.18, 1.1)
+	var void_paint := Metal.paint(Color("070a13"))
+	# Below-grade walls keep a falling chassis in the shaft at high speed.
+	_solid(self, Vector3(0.4, 2, PIT_HALF_WIDTH * 2), Vector3(10.2 * side, -1, 0), 2)
+	Metal.box(self, Vector3(width, 0.1, PIT_HALF_WIDTH * 2), Vector3(x, -2.8, 0), void_paint)
+	Metal.box(self, Vector3(0.08, 2.8, PIT_HALF_WIDTH * 2), Vector3(edge - 0.04 * side, -1.4, 0), _shadow)
+	Metal.box(self, Vector3(0.1, 0.025, PIT_HALF_WIDTH * 2), Vector3(edge - 0.05 * side, 0.01, 0), lamp)
+	for sign_z in [-1, 1]:
+		var half_z := (LIMIT.y - PIT_HALF_WIDTH) * 0.5
+		_deck(Vector2(width * 0.5, half_z), Vector2(x, (LIMIT.y - half_z) * sign_z))
+		var z: float = (PIT_HALF_WIDTH + 0.04) * sign_z
+		Metal.box(self, Vector3(width, 2.8, 0.08), Vector3(x, -1.4, z), _shadow)
+		Metal.box(self, Vector3(width, 0.025, 0.08), Vector3(x, 0.01, z), lamp)
+		for i in 3:
+			Metal.box(self, Vector3(width, 0.055, 0.09), Vector3(x, -0.4 - i * 0.72, z), lamp)
+	for i in 11:
+		var stripe := Vector3(edge - side * 0.25, 0.015, (i - 5) * 0.30)
+		Metal.box(self, Vector3(0.29, 0.02, 0.13), stripe, _warning).rotation.y = 0.45 * side
 
 
 # Raked corner rails deflect a head-on push back into play.

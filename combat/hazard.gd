@@ -31,6 +31,9 @@ func _overlap(body: Fighter) -> Variant:
 	return null
 
 
+# Visual playback must not advance timers or arm an actual contact.
+@abstract func recorded_pose() -> Vector2
+@abstract func display_pose(pose: Vector2) -> void
 @abstract func reset() -> void
 @abstract func advance(delta: float) -> void
 @abstract func contact(body: Fighter) -> CombatImpact

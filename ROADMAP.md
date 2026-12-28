@@ -3,8 +3,8 @@
 Design intent: [game design](docs/DESIGN.md). Check results, fixes, and limitations: [work log](docs/WORKLOG.md).
 A checked box means the integrated game passed its check, not that someone started writing the code.
 
-**Phases 1–9 are integrated.** Next: combat, arenas and adaptive opponents.
-Phases 10–13 are high priority, and 14 is optional. See the [implementation plan](docs/DESIGN.md#implementation-plan)
+**Phases 1–10 are integrated.** Next: career simulation and audio.
+Phases 11–13 are high priority, and 14 is optional. See the [implementation plan](docs/DESIGN.md#implementation-plan)
 for the order of work, dependencies and design constraints.
 
 ## 1 — Combat prototype
@@ -110,9 +110,9 @@ Verify clearance through a full tool stroke, reject invalid builds and load earl
 
 ## 10 — Combat, arenas and AI
 
-- [ ] Give rivals distinct driving styles and let them adapt to observed opponent behavior.
-- [ ] Add pits, moving obstacles, configurable hazards and new match formats.
-- [ ] Add advanced training drills, instant replays and slow-motion highlights.
+- [x] Give rivals distinct driving styles and let them adapt to observed opponent behavior.
+- [x] Add pits, moving obstacles, configurable hazards and new match formats.
+- [x] Add advanced training drills, instant replays and slow-motion highlights.
 
 **Exit:** Demonstrate a rival changing tactics against a repeated attack without extra force or hidden information.
 Play a new format against AI and locally. Replay a hazard knockout without changing the verdict or settling it twice.

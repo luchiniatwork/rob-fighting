@@ -8,6 +8,7 @@ var local: bool
 var wins: Array[int] = [0, 0]
 var rounds := 0
 var last_winner := -1
+var _trade := false
 var pads: Array[int] = []
 var _awaiting_result := false
 
@@ -39,13 +40,14 @@ func _finish(report: Dictionary) -> void:
 	_awaiting_result = false
 	rounds += 1
 	last_winner = report.winner
+	_trade = report.get("method") == "trade"
 	if last_winner >= 0:
 		wins[last_winner] += 1
 
 
 func title() -> String:
 	if last_winner < 0:
-		return "Draw   /   Double knockout"
+		return "Draw   /   First blood trade" if _trade else "Draw   /   Double knockout"
 	var side := "P1" if last_winner == 0 else ("P2" if local else "CPU")
 	if target > 1 and complete():
 		return side + " wins the series"

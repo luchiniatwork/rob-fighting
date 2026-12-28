@@ -6,6 +6,12 @@ signal finished(report: Dictionary)
 signal exit_requested
 signal impact(attacker: int, hit: CombatImpact, result: Dictionary)
 
+signal hazard_hit(victim: int, hit: CombatImpact, result: Dictionary)
+signal pit_fall(slot: int, point: Vector3)
+signal replay_changed(active: bool)
+
+enum Objective { STANDARD, FIRST_DAMAGE, KING }
+const HOLD_SECONDS := 5.0
 const DURATION := 180.0
 const COUNT := 10.0
 
@@ -25,10 +31,18 @@ var difficulty := ArenaDriver.Skill.CLUB
 var venue := FoundryArena.Venue.FOUNDRY
 var hazards := false
 var drums := false
+var pits := false
+var gates := false
+var objective := Objective.STANDARD
+var occupation: Array[float] = [0.0, 0.0]
+var fallen: Array[bool] = [false, false]
 var tactic := ArenaDriver.Tactic.PRESS
+var reply := RivalRead.Reply.CUT_LEFT
 var time_left := DURATION
 var immobilized: Array[float] = [0.0, 0.0]
 var report: Dictionary = {}
+var tape: ReplayTape
+var viewer: ReplayViewer
 var _specs: Array[RobotSpec] = []
 var _ai: ArenaDriver
 var _score: BoutScore
@@ -58,6 +72,10 @@ func _enter_tree() -> void:
 	$Arena.venue = venue
 	$Arena.hazards = hazards
 	$Arena.drums = drums
+	$Arena.pits = pits
+	$Arena.gates = gates
+	$Arena.ring = objective == Objective.KING
+	$Arena.finish_box = lesson and lesson.kind == "gates"
 
 
 func _ready() -> void:
@@ -82,6 +100,11 @@ func _exit_tree() -> void:
 
 
 func restart(reverse_pass := false) -> void:
+	if viewer:
+		_close_replay()
+	tape = null
+	if not trial and not lesson and _specs[0].has_layout() and _specs[1].has_layout():
+		tape = ReplayTape.new()
 	for body in fighters:
 		body.free()
 	fighters.clear()
@@ -105,12 +128,17 @@ func restart(reverse_pass := false) -> void:
 		immobilized[slot] = 0.0
 	time_left = duration_s
 	report = {}
+	occupation.fill(0.0)
+	fallen.fill(false)
+	for gate in arena.sliders:
+		gate.place(0.0)
 	for device in arena.devices:
 		device.reset()
 	_ai = ArenaDriver.new()
 	_ai.skill = difficulty
 	_ai.tactic = tactic
 	_ai.track = arena
+	_ai.read.reply = reply
 	_score = BoutScore.new()
 	controls.clear_taps()
 	camera.frame(fighters, 0.0, true)
@@ -125,7 +153,8 @@ func restart(reverse_pass := false) -> void:
 
 
 func _spawn(slot: int) -> Vector3:
-	return Vector3(-4.0 if slot == 0 else 4.0, _specs[slot].hull_size.y * 0.5 + 0.12, 0)
+	var start := Vector3(-4.0 if slot == 0 else 4.0, _specs[slot].hull_size.y * 0.5 + 0.12, 0)
+	return lesson.position_for(slot, start) if lesson else start
 
 
 func _pad_changed(device: int, connected: bool) -> void:
@@ -137,7 +166,7 @@ func _pad_changed(device: int, connected: bool) -> void:
 
 
 func _update_legend() -> void:
-	_hud.legend(controls.pads, camera.reduced_motion, managed_round)
+	_hud.legend(controls.pads, camera.reduced_motion, managed_round, tape != null)
 	if trial:
 		_hud.show_trial(trial)
 	effects.reduced_motion = camera.reduced_motion
@@ -162,7 +191,8 @@ func _input(event: InputEvent) -> void:
 		# Don't send a second exit to this bout or the newly revealed editor.
 		get_viewport().set_input_as_handled()
 		return
-	controls.handle(event)
+	if not viewer:
+		controls.handle(event)
 	if not event.is_pressed() or event.is_echo():
 		return
 	var key := KEY_NONE
@@ -171,7 +201,14 @@ func _input(event: InputEvent) -> void:
 		key = event.physical_keycode if event.physical_keycode else event.keycode
 	elif event is InputEventJoypadButton and event.device in controls.pads:
 		button = event.button_index
-	if not report.is_empty() and (key == KEY_RIGHT or button == JOY_BUTTON_DPAD_RIGHT):
+	if viewer:
+		if key == KEY_ESCAPE or button in [JOY_BUTTON_Y, JOY_BUTTON_B]:
+			_close_replay()
+		else:
+			viewer.handle(key, button)
+	elif tape and not report.is_empty() and (key in [KEY_P, KEY_H] or button in [JOY_BUTTON_X, JOY_BUTTON_RIGHT_SHOULDER]):
+		_show_replay(key == KEY_H or button == JOY_BUTTON_RIGHT_SHOULDER)
+	elif not report.is_empty() and (key == KEY_RIGHT or button == JOY_BUTTON_DPAD_RIGHT):
 		_hud.page(1)
 	elif not report.is_empty() and (key == KEY_LEFT or button == JOY_BUTTON_DPAD_LEFT):
 		_hud.page(-1)
@@ -194,6 +231,34 @@ func _input(event: InputEvent) -> void:
 	else:
 		return
 	get_viewport().set_input_as_handled()
+
+
+func _show_replay(slow: bool) -> void:
+	if not tape or not tape.size() or report.is_empty() or viewer:
+		return
+	controls.clear()
+	_hud.hide()
+	effects.clear()
+	for body in fighters:
+		body.hide()
+		for scrap in body.debris:
+			scrap.hide()
+	viewer = ReplayViewer.new()
+	add_child(viewer)
+	viewer.open(tape, _specs, arena, camera, local_versus, _hud.markers, slow)
+	replay_changed.emit(true)
+
+
+func _close_replay() -> void:
+	viewer.restore()
+	viewer.free()
+	viewer = null
+	for body in fighters:
+		body.show()
+		for scrap in body.debris:
+			scrap.show()
+	_hud.show()
+	replay_changed.emit(false)
 
 
 func _run_trial(delta: float) -> void:
@@ -221,7 +286,12 @@ func _physics_process(delta: float) -> void:
 		return
 	for slot in 2:
 		var body := fighters[slot]
-		if _escaped(body.position):
+		fallen[slot] = arena.pit_out(body.position)
+		if fallen[slot]:
+			pit_fall.emit(slot, body.position)
+			if tape:
+				tape.note(slot, "pit fall", body.position, 4)
+		elif _escaped(body.position):
 			_recover(slot)
 		if lesson:
 			body.command = controls.command(0) if slot == 0 else CombatCommand.new()
@@ -244,6 +314,8 @@ func _physics_process(delta: float) -> void:
 			_score.record(slot, hit, result)
 			camera.impact(effects.burst(hit, not result.broken.is_empty(), 1 - slot))
 			_hud.feedback(1 - slot, fighters[1 - slot], hit, result)
+			if tape:
+				tape.note(1 - slot, hit.kind, hit.point, 1 if result.broken.is_empty() else 2, result.damage, result.broken)
 			impact.emit(slot, hit, result)
 	# Neutral venue damage never awards weapon hits to either driver.
 	for device in arena.devices:
@@ -254,30 +326,67 @@ func _physics_process(delta: float) -> void:
 				var result := fighters[slot].receive(hit)
 				camera.impact(effects.burst(hit, not result.broken.is_empty(), slot))
 				_hud.feedback(slot, fighters[slot], hit, result)
+				if tape:
+					tape.note(slot, hit.kind, hit.point, 3, result.damage, result.broken)
+				hazard_hit.emit(slot, hit, result)
 	for slot in 2:
 		var body := fighters[slot]
 		body.remember_motion()
 		immobilized[slot] = 0.0 if body.mobile else immobilized[slot] + delta
 
+	if not local_versus and not lesson:
+		_ai.read.observe(fighters[1], fighters[0], delta)
+		_hud.rival_cue(_ai.read.cue)
 	_score.track(fighters, delta)
+	if objective == Objective.KING:
+		_track_ring(delta)
 	time_left = maxf(0.0, time_left - delta)
 	if time_left < 0.00001:
 		time_left = 0.0
 	_refresh()
+	if tape:
+		tape.capture(fighters, _skins, arena, camera, duration_s - time_left, delta)
 	# Both counts use the same physics sample. A KO on the horn takes priority.
-	var left_out := immobilized[0] + 0.00001 >= count_s
-	var right_out := immobilized[1] + 0.00001 >= count_s
+	var left_out := fallen[0] or immobilized[0] + 0.00001 >= count_s
+	var right_out := fallen[1] or immobilized[1] + 0.00001 >= count_s
 	if left_out and right_out:
 		_finish(-1, "double_ko")
 	elif left_out or right_out:
-		_finish(1 if left_out else 0, "ko")
+		_finish(1 if left_out else 0, "pit_ko" if fallen.has(true) else "ko")
+	elif objective == Objective.FIRST_DAMAGE and (_score.metrics[0].damage > 0 or _score.metrics[1].damage > 0):
+		if _score.metrics[0].damage > 0 and _score.metrics[1].damage > 0:
+			_finish(-1, "trade")
+		else:
+			_finish(0 if _score.metrics[0].damage > 0 else 1, "first_damage")
+	elif objective == Objective.KING and occupation.max() + 0.00001 >= HOLD_SECONDS:
+		_finish(0 if occupation[0] > occupation[1] else 1, "king")
 	elif time_left <= 0.0:
 		var votes := _score.decision()
 		var right_votes: int = votes[0].vote + votes[1].vote + votes[2].vote
 		_finish(1 if right_votes >= 2 else 0, "decision", votes)
+	else:
+		# AnimatableBody3D commits its requested transform on the next physics
+		# step. Never leave a pending move after recording the terminal frame.
+		for gate in arena.sliders:
+			gate.place(duration_s - time_left)
+
+
+# Only a mobile chassis centre counts. Contested time pauses both banks.
+func _track_ring(delta: float) -> void:
+	var owner := -1
+	for slot in 2:
+		var body := fighters[slot]
+		if body.mobile and body.position.slide(Vector3.UP).length() <= FoundryArena.RING_RADIUS:
+			if owner != -1:
+				return
+			owner = slot
+	if owner != -1:
+		occupation[owner] += delta
 
 
 func _process(delta: float) -> void:
+	if viewer:
+		return
 	camera.frame(fighters, delta)
 	_hud.track(camera, fighters)
 	if arena.high_quality:
@@ -288,8 +397,10 @@ func _process(delta: float) -> void:
 
 func _refresh() -> void:
 	_hud.refresh(time_left, fighters, immobilized)
+	if objective != Objective.STANDARD:
+		_hud.objective(objective, occupation)
 	if lesson:
-		lesson.coach(fighters[0], fighters[1])
+		lesson.coach(fighters[0], fighters[1], fallen)
 
 
 func _escaped(at: Vector3) -> bool:
@@ -314,12 +425,20 @@ func _recover(slot: int) -> void:
 
 
 func _finish(winner: int, method: String, ballots: Array[Dictionary] = []) -> void:
+	if not report.is_empty():
+		return
 	for body in fighters:
 		body.freeze = true
+		for scrap in body.debris:
+			scrap.freeze = true
+			scrap.set_physics_process(false)
 	report = {
 		"winner": winner,
 		"method": method,
 		"elapsed": duration_s - time_left,
+		"objective": objective,
+		"occupation": occupation.duplicate(),
+		"fallen": fallen.duplicate(),
 		"ballots": ballots,
 		"local_versus": local_versus,
 		"damage": [fighters[0].condition.snapshot(), fighters[1].condition.snapshot()],
@@ -327,4 +446,6 @@ func _finish(winner: int, method: String, ballots: Array[Dictionary] = []) -> vo
 	}
 	machinery.stop()
 	_hud.show_result(report)
+	if lesson:
+		_hud.lesson_result(lesson.complete)
 	finished.emit(report.duplicate(true))

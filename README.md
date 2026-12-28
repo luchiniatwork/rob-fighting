@@ -19,7 +19,8 @@ godot --path .
 Use **Arrows / D-pad** to move, **Enter / A** to select, and **Esc / B** to go back.
 
 - **Pit school** teaches driving, lining up and flipping an idle target. It also explains builds and contracts.
-  Use the keyboard, a controller, or the lesson's on-screen controls.
+  Use the keyboard, a controller, or the lesson's on-screen controls. **Advanced drills** covers pit pushes,
+  crossing sliding gates and using each of the three jaw tools.
 - **Settings & controls** saves camera, robot label, sound and arena graphics preferences across modes.
   Choose **Steady** for reduced motion. Choose **Quiet** or **Off** to reduce or mute the sound.
   **Low** graphics is the default. **High** adds reflections, glow, more effects and larger crowds.
@@ -30,9 +31,16 @@ Use **Arrows / D-pad** to move, **Enter / A** to select, and **Esc / B** to go b
 - **Local versus** lets two players pick builds independently. Try a single bout or race to two or three wins.
   Draws do not add wins. Each new round restores the robots.
 
-Choose Foundry's open floor, Breakwater's twin piers, or Switchyard's angled rails. Enable floor rams,
-side drums, both, or neither. In exhibition and local versus, you can adjust the clock and immobilization count.
-Exhibition also lets you select a rival tactic: Press, Flank, Counter, or Cycle.
+In Exhibition and Local versus, choose Foundry, Breakwater or Switchyard. **Track** adds pits at both
+ends, sliding gates or both. A fall below the red lip is a knockout. **Hazards** independently controls
+floor rams and side drums. Set the clock, count-out and objective:
+
+- **Standard:** Win by knockout or a judges' decision.
+- **First blood:** Deal the first damage to a rival. Neutral hazards do not count. A same-tick trade is a draw.
+- **King:** Accumulate five seconds as the only mobile robot centered inside the dotted ring.
+
+A knockout takes priority. If nobody wins by the horn, three judges decide. In Exhibition, choose Press,
+Flank, Counter or Cycle. Watch for a gold warning when a rival recognizes repeated charges or attacks.
 
 ### Your first season
 
@@ -104,6 +112,13 @@ One gamepad in local play belongs to P2. Two gamepads control separate robots.
 Drive close before firing the flipper. Use it again if you land upside down. A wedge works passively.
 By default, an overturned robot has 10 seconds to recover. Three judges decide if time runs out.
 Use **Left/Right** on the results screen to page through damaged parts and lost attachments.
+
+### Instant replay
+
+On a bout result, **P / X** plays up to the last 18 seconds. **H / RB** opens a quarter-speed highlight.
+Use **Space / A** to pause, play or repeat, **Left/Right** to skip a second, **P / X** to change speed,
+**H / RB** for the next highlight and **Home / LB** for the full recording. **Esc / Y** returns to the
+result. Replays are silent and expire on rematch or exit. Lessons and road tests do not record.
 
 ## Develop with Nix
 

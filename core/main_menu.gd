@@ -83,13 +83,15 @@ func open_mode(scene: PackedScene, return_focus: String) -> void:
 	add_child(mode)
 
 
-func _school() -> void:
+func _school(focus := "Drill") -> void:
 	_page("Pit school", _home.bind("School"))
 	var deck := desk.column(460)
 	desk.label(deck, "01    /    LEARN THE FLIPPER", Ink.AMBER, 22)
 	desk.note(deck, "Drive Kickstand into an idle target. Land a real hit with its front blade. Reset as often as you like. No cash or parts at risk.")
 	desk.model(deck, RobotAssembly.build(RobotBlueprint.starter()), FighterSkin.COLORS[0])
-	desk.action(deck, "Drill", "  Start driving lesson   ›", _drill, true).grab_focus()
+	desk.action(deck, "Drill", "  Start driving lesson   ›", _drill, true)
+	desk.action(deck, "Advanced", "  Advanced drills   /   Hazards & jaws   ›", _advanced)
+	deck.get_node(focus).grab_focus()
 	desk.action(deck, "Spar", "  Exhibition   /   Try a moving rival   ›", _fixture.bind(_exhibition))
 	var tips := desk.column()
 	desk.label(tips, "02    /    WIN A BOUT", Ink.MINT)
@@ -102,16 +104,44 @@ func _school() -> void:
 	desk.note(tips, "Debrief shows a repair estimate, not a charge. Service parts below 50% before entry. Short of cash? Finish a Loaner event for $400, even if you lose.")
 
 
-func _drill() -> void:
+func _advanced(focus := "pits") -> void:
+	_page("Advanced drills", _school.bind("Advanced"))
+	var lessons := desk.column(452)
+	desk.label(lessons, "01    /    HAZARD CONTROL", Ink.AMBER, 20)
+	desk.action(lessons, "pits", "  Pit push   /   Force a fall", _drill.bind("pits"))
+	desk.action(lessons, "gates", "  Crossing   /   Beat the gates", _drill.bind("gates"))
+	desk.space(lessons)
+	desk.label(lessons, "02    /    TOOTH CONTACT", Ink.MINT, 20)
+	desk.note(lessons, "Start within reach. Hold Space / A to close the jaws. Release to open them.")
+	desk.action(lessons, "crusher", "  Crusher   /   Strike and release", _drill.bind("crusher"))
+	desk.action(lessons, "clamp", "  Clamp   /   Maintain a grip", _drill.bind("clamp"))
+	desk.action(lessons, "grappler", "  Grappler   /   Reel in the target", _drill.bind("grappler"))
+	lessons.get_node(focus).grab_focus()
+	var preview := desk.column()
+	desk.label(preview, "ANVIL KITE    /    OVERHEAD CRUSHER", Ink.MINT)
+	desk.model(preview, RobotAssembly.build(RobotBlueprint.starter("crusher")), FighterSkin.COLORS[0])
+	desk.note(preview, "All drills use real hardware against an idle target. Watch the gold coaching line for progress. Reset at any time.")
+	desk.footer.text = "WASD / stick   Drive     F / B   Brake     R / Start   Reset     Esc / Y   Return"
+
+
+func _drill(kind := "flipper") -> void:
 	_close_page()
 	bout = MATCH.instantiate()
 	bout.managed_round = true
 	bout.lesson = DrivingLesson.new()
+	bout.lesson.kind = kind
+	bout.pits = kind == "pits"
+	bout.gates = kind == "gates"
+	var plan := kind if kind in RobotBlueprint.JAW_PLANS else "flipper"
+	bout.configure(RobotAssembly.build(RobotBlueprint.starter(plan)), RobotAssembly.build(RobotBlueprint.starter("wedge")))
 	settings.apply(bout)
 	bout.exit_requested.connect(func():
 		bout.queue_free()
 		bout = null
-		_school()
+		if kind == "flipper":
+			_school()
+		else:
+			_advanced(kind)
 	, CONNECT_ONE_SHOT)
 	add_child(bout)
 

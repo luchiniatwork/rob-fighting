@@ -28,11 +28,19 @@ func _ready() -> void:
 			ArenaMetal.box(_piston, Vector3(0.49, 0.018, 0.13), at, _lamp).rotation.y = -0.55 * x
 
 
+func recorded_pose() -> Vector2:
+	return Vector2(_piston.position.y, float(cooldown <= 0.0))
+
+
+func display_pose(pose: Vector2) -> void:
+	_piston.position.y = pose.x
+	_lamp.emission_enabled = bool(pose.y)
+	_lamp.albedo_color = Color("ff973c") if pose.y else Color("655752")
+
+
 func reset() -> void:
 	cooldown = 0.0
-	_piston.position.y = 0.0
-	_lamp.emission_enabled = true
-	_lamp.albedo_color = Color("ff973c")
+	display_pose(Vector2(0, 1))
 
 
 func advance(delta: float) -> void:
@@ -51,8 +59,7 @@ func contact(body: Fighter) -> CombatImpact:
 	if point == null:
 		return null
 	cooldown = RELOAD
-	_lamp.emission_enabled = false
-	_lamp.albedo_color = Color("655752")
+	display_pose(Vector2(_piston.position.y, 0))
 	var toward_center := -global_position.slide(Vector3.UP).normalized()
 	var lift := (Vector3.UP * 5.2 + toward_center * 2.8) * minf(body.mass, 26.0)
 	return CombatImpact.new("floor ram", point, Vector3.UP, 13.0, lift)

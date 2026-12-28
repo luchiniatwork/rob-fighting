@@ -211,3 +211,17 @@ machine paths outside the repository. See the [roadmap](../ROADMAP.md) for accep
   geometry checks. Inspected software renders at 1280×720 and 1024×768. A rendered articulation test
   exited with audio voices still pending. Allowed the mixer to drain after freeing the final bout;
   the focused headless rerun and all 62 rendered checks passed without a leak warning.
+
+## Phase 10 — Combat, arenas and AI
+
+- Rivals respond to repeated visible approaches and tool strokes. On the same simulation frame after
+  two hammer swings, a fresh Press controller steered +0.238; the adapting rival steered −1.000 with
+  unchanged hardware. Five new Pit school drills exercise the two track hazards and three jaw tools.
+- Tested First blood and King against the CPU and locally, including draws, neutral damage and knockouts
+  on the horn. All 48 venue and hazard combinations passed a short replay smoke test.
+- Replayed an official qualifier twice. The $180 prize and $85 sponsor payment settled once. The two
+  save files, damage and verdict stayed unchanged. A local pit knockout at 2.317 s remained a single
+  series win after replay, scrubbing and slow motion. Checked the recording limit and debris expiry.
+- Godot 4.8 import, startup and all 30 isolated suites passed on Linux. The six-title campaign ran without
+  changes to its inputs. The integrated replay run passed 48 rendered checks at 1280×720 using Xvfb,
+  Mesa llvmpipe, dummy audio and simulated controls.

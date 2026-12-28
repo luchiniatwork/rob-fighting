@@ -245,6 +245,7 @@ func _start_match(loan: bool) -> void:
 		bout.venue = rules.venue
 		bout.hazards = rules.get("rams", false)
 		bout.drums = rules.get("drums", false)
+		bout.reply = rival_data.reply
 		bout.tactic = rival_data.get("tactic", ArenaDriver.Tactic.PRESS)
 		if club.state.division in ["middleweight", CareerTour.WORLD]:
 			bout.difficulty = ArenaDriver.Skill.ACE

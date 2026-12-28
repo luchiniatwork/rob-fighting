@@ -43,7 +43,7 @@ func build(body: Fighter, slot: int) -> void:
 				_roller = Metal.cylinder(self, cylinder.radius, cylinder.height, Vector3.ZERO, _alloy)
 				_roller.transform = body.hull.roller.transform
 			if part.weapon == "flame":
-				_jet(layout.by_id[part.id], body.condition.modules[part.id])
+				add_jet(layout.by_id[part.id], RobotWeapons.nozzle(body.condition.modules[part.id]))
 			if part.weapon == "flipper":
 				_blade = layout.by_id[part.id].get_node("Blade")
 				_rest_angle = _blade.rotation.x
@@ -123,11 +123,11 @@ func _slope(points: PackedVector3Array) -> ArrayMesh:
 	return surface.commit()
 
 
-func _jet(parent: Node3D, item: RobotCondition.Module) -> void:
+static func add_jet(parent: Node3D, nozzle: Transform3D) -> void:
 	var plume := Node3D.new()
 	plume.name = "Jet"
 	parent.add_child(plume)
-	plume.transform = RobotWeapons.nozzle(item)
+	plume.transform = nozzle
 	plume.hide()
 	for scale_factor in [1.0, 0.73, 0.48]:
 		var length: float = RobotWeapons.REACH * scale_factor

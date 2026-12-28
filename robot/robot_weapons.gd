@@ -214,7 +214,11 @@ static func _smash(item: RobotCondition.Module, body: Fighter, rival: Fighter,
 
 
 static func nozzle(item: RobotCondition.Module) -> Transform3D:
-	return Transform3D(Basis(Vector3.RIGHT, -0.16), Vector3.FORWARD * item.data.size.z * 0.5)
+	return nozzle_pose(item.data)
+
+
+static func nozzle_pose(part: Dictionary) -> Transform3D:
+	return Transform3D(Basis(Vector3.RIGHT, -0.16), Vector3.FORWARD * part.size.z * 0.5)
 
 
 static func _heat(item: RobotCondition.Module, pose: Transform3D, rival: Fighter,

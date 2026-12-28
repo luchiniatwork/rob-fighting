@@ -40,11 +40,19 @@ func _ready() -> void:
 		ArenaMetal.box(rotor, Vector3(0.12, 0.03, 0.17), mark, _lamp).rotation.y = angle + 0.55 * _direction
 
 
+func recorded_pose() -> Vector2:
+	return Vector2(rotor.rotation.y, float(cooldown <= 0.0))
+
+
+func display_pose(pose: Vector2) -> void:
+	rotor.rotation.y = pose.x
+	_lamp.emission_enabled = bool(pose.y)
+	_lamp.albedo_color = Color("ff4f61") if pose.y else Color("563641")
+
+
 func reset() -> void:
-	rotor.rotation.y = 0.0
 	cooldown = 0.0
-	_lamp.emission_enabled = true
-	_lamp.albedo_color = Color("ff4f61")
+	display_pose(Vector2(0, 1))
 
 
 func advance(delta: float) -> void:
@@ -63,8 +71,7 @@ func contact(body: Fighter) -> CombatImpact:
 	if point == null:
 		return null
 	cooldown = RESET
-	_lamp.emission_enabled = false
-	_lamp.albedo_color = Color("563641")
+	display_pose(Vector2(rotor.rotation.y, 0))
 	var inward := global_position.direction_to(point).slide(Vector3.UP).normalized()
 	var tangent := Vector3.UP.cross(inward) * _direction
 	var kick := (inward * 3.2 + tangent * 5.0) * minf(body.mass, 26.0)

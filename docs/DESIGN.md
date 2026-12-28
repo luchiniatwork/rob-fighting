@@ -76,8 +76,11 @@ Testing offers targets, handling practice, and live opposition without career co
 Use an elevated shared camera that keeps both bots readable. Drive with throttle and steering.
 Provide weapon groups and a utility action. Support keyboard and controller, with separate local device ownership.
 AI issues the same commands. Vary approach, alignment, positioning, attack timing, recovery, and target selection,
-not hidden force bonuses. Start on a flat floor. Add configurable hazards such as pits, moving barriers,
-floor spikes, drums, push-out areas, and uneven ground.
+not hidden force bonuses. Two distinct approaches or visible tool strokes in eight seconds can trigger
+a short, signaled counter. Never read the other player's input or change the rival's physical abilities.
+
+Pits remove both visible floor and wheel support. A chassis falling into a pit loses; an overhanging
+tool or an airborne crossing does not. Moving gates push by contact. Gates, rams and drums are neutral.
 
 Use momentum, traction, torque, rotational inertia, clearance, contact direction, stored weapon energy,
 and armor coverage. A corner hit should spin a robot differently from a central hit. Avoid a single health bar.
@@ -104,6 +107,11 @@ Sandbox unlocks all parts, unlimited funds, optional weight restrictions, instan
 Exhibitions select builds, AI difficulty, venue, hazards, and rules. Local versus supports two controllers or
 keyboard plus controller, independent robot selection, and single, best-of-three, or best-of-five matches.
 Copy a blueprint into a bout. Free Mode must never alter career inventory, standings, contracts, or cash.
+First blood and King are optional objectives, independent of series length. Resolve knockouts before
+objectives, and objectives before the horn. A simultaneous knockout or first-damage trade is a draw.
+
+Keep the last 1,080 physics samples in memory for instant replay. Playback draws recorded transforms,
+damage and incidents without running the simulation. Seeking must not emit another result or payment.
 
 ## Presentation
 

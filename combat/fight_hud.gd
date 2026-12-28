@@ -23,6 +23,7 @@ var _readings: Array[Label] = []
 var _mode: Label
 var _drive: Label
 var _actions: Label
+var _cue: Label
 var _result_actions: Label
 var _veil: ColorRect
 var _headline: Label
@@ -51,6 +52,7 @@ func _ready() -> void:
 	var bar := _panel(screen, INK, -75, 75, true)
 	_drive = _line(bar, 7, 30, 18, Color.WHITE)
 	_actions = _line(bar, 38, 27, 16, MUTED)
+	_cue = _line(bar, 38, 27, 17, HOT)
 	_result_card(screen)
 
 
@@ -162,6 +164,7 @@ func begin(specs: Array[RobotSpec], local: bool, count_s := CombatMatch.COUNT) -
 	_count_s = count_s
 	_local = local
 	_veil.hide()
+	rival_cue("")
 	_until.fill(0.0)
 	_headline.add_theme_color_override("font_color", Color.WHITE)
 	_mode.text = "LOCAL  VS" if local else "PLAYER  VS  AI"
@@ -216,13 +219,23 @@ func show_trial(trial: DriveTrial) -> void:
 			_readings[base + 1 + i].text = reading
 
 
+func objective(rule: CombatMatch.Objective, bank: Array[float]) -> void:
+	_mode.text = "FIRST BLOOD" if rule == CombatMatch.Objective.FIRST_DAMAGE else \
+		"KING   %.1f  :  %.1f  /  5s" % [bank[0], bank[1]]
+
+
+func lesson_result(complete: bool) -> void:
+	_headline.text = "DRILL COMPLETE" if complete else "DRILL ENDED   /   TRY AGAIN"
+	_result_actions.text = "R / Start   Reset      ·      ESC / Y   Pit school"
+
+
 func lesson_mode() -> void:
 	_mode.text = "PIT SCHOOL"
 	_tags[1].text = "TARGET"
 	_title[1].text = "TARGET   /   SLIPSTREAM"
 
 
-func legend(pads: Array[int], steady: bool, managed_round := false) -> void:
+func legend(pads: Array[int], steady: bool, managed_round := false, recorded := false) -> void:
 	var connected := pads.count(-1) < pads.size()
 	var instructions := "P1   WASD  Drive    SPACE / E  Tools    F  Brake"
 	if _local:
@@ -234,15 +247,21 @@ func legend(pads: Array[int], steady: bool, managed_round := false) -> void:
 	_drive.add_theme_font_size_override("font_size", 16 if connected and _local else 18)
 	var toggle := "Play vs AI" if _local else "Local versus"
 	var view := "Follow camera" if steady else "Steady view / reduce motion"
+	var playback := "P / X   Replay     H / RB   Highlights      ·      " if recorded else ""
 	if managed_round:
 		_actions.text = "V   %s            ESC / Y   Leave bout" % view
-		_result_actions.text = "ESC / Y   Continue"
+		_result_actions.text = playback + "ESC / Y   Continue"
 		return
-	_result_actions.text = "R / Start   Rematch      ·      TAB / Back   Change mode      ·      ESC / Y   Exit"
+	_result_actions.text = playback + "R / Start   Rematch     TAB / Back   Mode     ESC / Y   Exit"
 	if connected:
 		_actions.text = "TAB / Back   %s         R / Start   Restart         V   %s         ESC / Y   Exit" % [toggle, view]
 	else:
 		_actions.text = "TAB   %s            R   Restart            V   %s            ESC   Exit" % [toggle, view]
+
+
+func rival_cue(text: String) -> void:
+	_cue.text = text
+	_actions.visible = text.is_empty()
 
 
 func feedback(slot: int, target: Fighter, hit: CombatImpact, result: Dictionary) -> void:
@@ -394,13 +413,22 @@ func show_result(report: Dictionary) -> void:
 	_damage(report)
 	if report.winner < 0:
 		_headline.text = "DOUBLE KNOCKOUT"
-		_details.text = "Both robots were counted out. Draw."
+		_details.text = "Both robots out on the same tick (pit or count). Draw."
+		if report.method == "trade":
+			_headline.text = "FIRST BLOOD   /   DRAW"
+			_details.text = "Both robots dealt damage on the same tick."
 		return
 	var slot: int = report.winner
 	_headline.text = _title[slot].text + "   WINS"
 	_headline.add_theme_color_override("font_color", TEAM[slot])
 	_details.text = "Knockout   /   No controlled mobility for %d seconds" % _count_s
-	if report.method == "decision":
+	if report.method == "pit_ko":
+		_details.text = "Pit knockout   /   %s fell below the deck" % _tag(1 - slot)
+	elif report.method == "first_damage":
+		_details.text = "First blood   /   First damage to the rival"
+	elif report.method == "king":
+		_details.text = "King   /   Five seconds in sole control of the ring"
+	elif report.method == "decision":
 		var votes := 0
 		var lines := PackedStringArray()
 		for ballot: Dictionary in report.ballots:

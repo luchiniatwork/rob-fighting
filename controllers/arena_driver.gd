@@ -6,6 +6,7 @@ enum Tactic { PRESS, FLANK, COUNTER, CYCLE }
 
 var tactic := Tactic.PRESS
 var track: FoundryArena
+var read := RivalRead.new()
 var _waited := 0.0
 var _last_hits := 0
 
@@ -25,9 +26,12 @@ func command(driver: Fighter, opponent: Fighter, delta: float) -> CombatCommand:
 			return _held
 		_reaction = 0.32
 		_held = _drive(driver, opponent, _reaction)
+		read.respond(_held, driver)
 		_held.throttle *= 0.67
 		return _held
-	return _drive(driver, opponent, delta)
+	var result := _drive(driver, opponent, delta)
+	read.respond(result, driver)
+	return result
 
 
 func _drive(driver: Fighter, opponent: Fighter, delta: float) -> CombatCommand:
@@ -59,6 +63,8 @@ func _drive(driver: Fighter, opponent: Fighter, delta: float) -> CombatCommand:
 		var side := -1 if opponent.condition.drive.x < opponent.condition.drive.y else 1
 		route += opponent.global_basis.x * side * lerpf(0.48, 2.05, smoothstep(2.5, 6.0, offset.length()))
 		route += opponent.global_basis.z * 0.36
+	if track and track.ring and driver.position.slide(Vector3.UP).length() > 0.65:
+		route = -driver.position.slide(Vector3.UP)
 	if track and (tactic != Tactic.PRESS or skill == Skill.ACE):
 		route = _avoid(driver.global_position, route)
 	var local := driver.global_basis.inverse() * route
@@ -67,6 +73,12 @@ func _drive(driver: Fighter, opponent: Fighter, delta: float) -> CombatCommand:
 	if skill == Skill.ACE:
 		result.steering = clampf(bearing * 3.2 + driver.angular_velocity.y * 0.18, -1.0, 1.0)
 	result.throttle = clampf(1.3 - absf(bearing), 0.0, 1.0)
+	if track and track.ring and offset.length() > reach + 0.5:
+		var radius := driver.position.slide(Vector3.UP).length()
+		# Allow time for real wheel braking before overshooting the small ring.
+		if radius <= 0.65 or driver.linear_velocity.dot(-driver.position.normalized()) > radius * 4.5:
+			result.throttle = 0.0
+			result.brake = true
 	if tactic == Tactic.COUNTER:
 		# Hold the centre line to spin up or let a charge miss. Don't camp
 		# against an idle opponent, and never wait beside a side wall.
