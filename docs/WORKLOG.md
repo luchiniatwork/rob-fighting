@@ -239,3 +239,17 @@ machine paths outside the repository. See the [roadmap](../ROADMAP.md) for accep
   Won six championships, reloaded and won the returning qualifier in 37 bouts with real controls.
 - The integrated office scene passed 64 rendered checks at 1280×720, including slot focus, contracts,
   upgrades, selection and interruption handling. Software rendering and simulated inputs only.
+
+## Phase 12 — Audio and atmosphere
+
+- Added spatial machinery and impacts, venue reflections, crowd reactions, synthesized ring calls,
+  workshop ambience and adaptive music. Settings v3 reads v1 and v2 preferences. Tested the local
+  WAV loader with disposable synthetic audio, including missing and malformed input.
+- All 36 isolated suites passed after combining the career and audio changes, including the real
+  six-title campaign. The integrated rendered audio suite passed 116 checks. Measured about 6 dB
+  left/right separation, a 12 dB reduction on Quiet and a −1.5 dBFS stress peak.
+- A supplementary exit check caught 14 ms of buffered sound after a burst of hits. Fixed simulation
+  ticks do not measure elapsed audio time. A second probe measured the transition in mixer samples:
+  after 133 ms, the next 380 ms were silent on pause, replay, forfeit, exit and return to the menus.
+- These are software mixer captures, not a listening test. Original field recordings, speaker and
+  headphone checks, and human assessment of announcer clarity remain open.

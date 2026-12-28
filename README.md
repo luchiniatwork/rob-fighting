@@ -22,7 +22,9 @@ Use **Arrows / D-pad** to move, **Enter / A** to select, and **Esc / B** to go b
   Use the keyboard, a controller, or the lesson's on-screen controls. **Advanced drills** covers pit pushes,
   crossing sliding gates and using each of the three jaw tools.
 - **Settings & controls** saves camera, robot label, sound and arena graphics preferences across modes.
-  Choose **Steady** for reduced motion. Choose **Quiet** or **Off** to reduce or mute the sound.
+  Choose **Steady** for reduced motion. **Sound mix** adjusts effects, ambience, speech and music
+  separately. **Quiet** reduces all four by 12 dB; **Off** mutes them. Both retain the saved mix.
+  The game synthesizes audio locally. You can also [add your own recordings](audio/README.md).
   **Low** graphics is the default. **High** adds reflections, glow, more effects and larger crowds.
 - **Career** starts or resumes an autosaved team. Start with $925 and an antweight flipper plan.
   Choose **Career slots** at registration or in Team HQ for up to three independent careers.

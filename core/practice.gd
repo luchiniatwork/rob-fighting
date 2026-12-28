@@ -9,9 +9,15 @@ const MATCH := preload("res://combat/match.tscn")
 var bout: CombatMatch
 var settings := FreeSettings.new()
 var previous_trial := {}
+var _ambience: AudioStreamPlayer
 
 
 func _ready() -> void:
+	if settings.sound and settings.mix.ambience > 0 and DisplayServer.get_name() != "headless":
+		var gain := SoundBank.gain(FreeSettings.QUIET_DB if settings.quiet else 0.0, settings.mix.ambience)
+		_ambience = SoundBank.player(workshop, ArenaTracks.clip(&"workshop"), gain - 18.0)
+		# Practice now may hide the deck in this very frame.
+		_start_ambience.call_deferred()
 	workshop.test_requested.connect(_test)
 	workshop.trial_requested.connect(_test.bind(true))
 	workshop.exit_requested.connect(_leave)
@@ -19,11 +25,18 @@ func _ready() -> void:
 		workshop.ui.back.text = "Quit"
 
 
+func _start_ambience() -> void:
+	if _ambience and not bout and not is_queued_for_deletion():
+		_ambience.play()
+
+
 func _test(spec: RobotSpec, measure := false) -> void:
 	if bout != null:
 		return
 	var kind := "flipper" if spec.weapon == &"wedge" else "wedge"
 	var opponent := RobotBlueprint.starter(kind, workshop.get_blueprint().division)
+	if _ambience:
+		_ambience.stop()
 	workshop.hide()
 	workshop.process_mode = PROCESS_MODE_DISABLED
 	bout = MATCH.instantiate()
@@ -43,6 +56,7 @@ func _return_to_deck() -> void:
 	bout = null
 	workshop.process_mode = PROCESS_MODE_INHERIT
 	workshop.show()
+	_start_ambience.call_deferred()
 	workshop.ui.deck.grab_focus()
 
 

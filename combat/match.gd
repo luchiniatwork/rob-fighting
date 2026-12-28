@@ -48,6 +48,10 @@ var _ai: ArenaDriver
 var _score: BoutScore
 var effects := ImpactEffects.new()
 var machinery := MachineAudio.new()
+var stage := ArenaAudio.new()
+var _mix := {}
+var _master_db := 0.0
+var _sound := true
 var _skins: Array[FighterSkin] = []
 
 @onready var arena: FoundryArena = $Arena
@@ -60,11 +64,15 @@ func configure(left: RobotSpec, right: RobotSpec, local_versus: bool = false) ->
 	self.local_versus = local_versus
 
 
-func set_presentation(steady: bool, sound: bool, gain_db := 0.0, markers := false, high_quality := false) -> void:
+func set_presentation(steady: bool, sound: bool, gain_db := 0.0, markers := false,
+		high_quality := false, mix := {}) -> void:
 	$Arena.high_quality = high_quality
 	$Camera.reduced_motion = steady
-	effects.sound_enabled = sound
-	effects.gain_db = gain_db
+	_mix = mix.duplicate()
+	_master_db = gain_db
+	_sound = sound
+	effects.gain_db = SoundBank.gain(gain_db, mix.get("effects", 100))
+	effects.sound_enabled = sound and is_finite(effects.gain_db)
 	$HUD.markers = markers
 
 
@@ -82,10 +90,15 @@ func _ready() -> void:
 	if _specs.is_empty():
 		configure(RobotAssembly.build(RobotBlueprint.starter("flipper")),
 			RobotAssembly.build(RobotBlueprint.starter("wedge")))
+	effects.venue = venue
 	add_child(effects)
 	add_child(machinery)
-	if effects.sound_enabled and DisplayServer.get_name() != "headless":
-		machinery.setup(effects.gain_db)
+	add_child(stage)
+	if _sound and DisplayServer.get_name() != "headless":
+		if effects.sound_enabled:
+			machinery.setup(effects.gain_db)
+		if not trial:
+			stage.setup(self, _master_db, _mix)
 	Input.joy_connection_changed.connect(_pad_changed)
 	controls.resume(Input.get_connected_joypads(), local_versus, previous_pads)
 	if lesson:
@@ -97,6 +110,8 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	machinery.stop()
+	effects.stop_audio()
+	stage.stop()
 
 
 func restart(reverse_pass := false) -> void:
@@ -150,6 +165,8 @@ func restart(reverse_pass := false) -> void:
 		_hud.lesson_mode()
 	_update_legend()
 	_refresh()
+	if not trial and stage.get_child_count(true) > 0:
+		stage.begin()
 
 
 func _spawn(slot: int) -> Vector3:
@@ -270,6 +287,7 @@ func _run_trial(delta: float) -> void:
 	body.command = trial.command()
 	body.advance_tool(delta)
 	machinery.update(0, body)
+	body.remember_motion()
 	trial.observe(body, delta)
 	if trial.done:
 		body.freeze = true
@@ -303,6 +321,7 @@ func _physics_process(delta: float) -> void:
 			body.command = controls.command(slot)
 		body.advance_tool(delta)
 		machinery.update(slot, body)
+	stage.tick(self, delta)
 	# Sample both attacks before a broken module can suppress a simultaneous hit.
 	var contacts := [fighters[0].impacts(fighters[1], delta), fighters[1].impacts(fighters[0], delta)]
 	for slot in 2:

@@ -146,7 +146,7 @@ func _drill(kind := "flipper") -> void:
 	add_child(bout)
 
 
-func _settings() -> void:
+func _settings(focus := "Camera") -> void:
 	_page("Settings & controls", _home.bind("Settings"))
 	var options := desk.column(454)
 	desk.label(options, "ALL MODES    /    PRESENTATION", Ink.MINT, 18)
@@ -155,7 +155,7 @@ func _settings() -> void:
 		func(index: int):
 			settings.steady = bool(index)
 			_save_settings()
-	).grab_focus()
+	)
 	desk.option(options, "Audio", ["Sound   /   Off", "Sound   /   Quiet", "Sound   /   Full"], 0 if not settings.sound else (1 if settings.quiet else 2),
 		func(index: int):
 			settings.sound = index > 0
@@ -172,7 +172,9 @@ func _settings() -> void:
 			settings.high_quality = bool(index)
 			_save_settings()
 	)
-	desk.note(options, "High adds reflections, glow, more effects and spectators. Choose Low for faster play.")
+	desk.action(options, "Mix", "  Sound mix   /   Four volumes   ›", _sound_mix)
+	options.get_node(focus).grab_focus()
+	desk.note(options, "High adds reflections, glow and spectators. Low is faster.")
 	desk.space(options)
 	desk.note(options, "Career, Free Mode and practice share these settings. V switches cameras for one bout.")
 	var help := desk.column()
@@ -185,6 +187,34 @@ func _settings() -> void:
 	desk.label(help, "WORKSHOP    /    PRACTICE", Ink.MINT)
 	desk.note(help, "On the deck, move with arrows or D-pad. Enter / A fits a part. Esc / B cancels. LB / RB jumps to the toolbar / deck. Y tests in sandbox or saves in Career.")
 	desk.note(help, "Practice only: R / Start resets and Tab / Back changes opponent control. Esc / Y exits or continues after the result. Confirm to forfeit an official bout.")
+
+
+func _sound_mix() -> void:
+	_page("Sound mix", _settings.bind("Mix"))
+	var options := desk.column(454)
+	desk.label(options, "ALL MODES    /    VOLUME", Ink.MINT, 18)
+	for channel: String in FreeSettings.CHANNELS:
+		var choices: Array[String] = []
+		for step in 11:
+			var value := "Off" if step == 0 else "%d%%" % (step * 10)
+			choices.append(channel.capitalize() + "   /   " + value)
+		desk.option(options, channel.capitalize(), choices, int(settings.mix[channel]) / 10,
+			func(index: int):
+				settings.mix[channel] = index * 10
+				_save_settings()
+		)
+	options.get_node("Effects").grab_focus()
+	var master := "Off" if not settings.sound else ("Quiet" if settings.quiet else "Full")
+	desk.note(options, "Sound: %s. Change it in Settings & controls. Quiet lowers every channel. Off mutes all four without changing the mix." % master)
+	var help := desk.column()
+	desk.label(help, "EFFECTS", Ink.AMBER)
+	desk.note(help, "Drives, weapons, moving gates and hits follow the action. Listen for a pulsing buzz when a motor stalls and a shower of rattling metal when a part breaks.")
+	desk.label(help, "AMBIENCE", Ink.MINT)
+	desk.note(help, "Workshop machinery and the arena crowd. The stands react to big hits and the result.")
+	desk.label(help, "SPEECH", Ink.MINT)
+	desk.note(help, "The arena announcer calls the start and finish.")
+	desk.label(help, "MUSIC", Ink.MINT)
+	desk.note(help, "The rhythm picks up during close fights and the last seconds on the clock.")
 
 
 func _save_settings() -> void:

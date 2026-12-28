@@ -3,8 +3,8 @@
 Design intent: [game design](docs/DESIGN.md). Check results, fixes, and limitations: [work log](docs/WORKLOG.md).
 A checked box means the integrated game passed its check, not that someone started writing the code.
 
-**Phases 1–11 are integrated.** Next: audio and atmosphere.
-Phases 12–13 are high priority, and 14 is optional. See the [implementation plan](docs/DESIGN.md#implementation-plan)
+**Phases 1–11 are complete.** Phase 12 audio is integrated pending original recordings and listening tests.
+Next: desktop release and accessibility. Phase 14 remains optional. See the [implementation plan](docs/DESIGN.md#implementation-plan)
 for the order of work, dependencies and design constraints.
 
 ## 1 — Combat prototype
@@ -130,8 +130,11 @@ mixing inventories. Verify sponsor conflicts, recovery from bankruptcy, promotio
 ## 12 — Audio and atmosphere
 
 - [ ] Layer original machinery and industrial recordings over the existing generated sounds.
-- [ ] Add spatial audio, venue acoustics, crowd reactions, announcers and workshop ambience.
-- [ ] Add adaptive fight music and separate volume controls for effects, ambience, speech and music.
+- [x] Add spatial audio, venue acoustics, crowd reactions, announcers and workshop ambience.
+- [x] Add adaptive fight music and separate volume controls for effects, ambience, speech and music.
+
+The [local WAV loader](audio/README.md) works with test fixtures. The game currently ships synthesized
+audio only. Verify the mix with original field recordings before closing the first item.
 
 **Exit:** Locate a hit by ear and distinguish a stall, break and landing during a busy fight. Check headphones
 and speakers, saved mix settings, mute, pause, rematches and transitions back to the workshop.

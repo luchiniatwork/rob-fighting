@@ -143,6 +143,9 @@ adding detail. Keep workshop and showcase supports in their own views.
 Drive noise follows load and ground travel. Tool loops follow spin and combustion. Use separate
 pneumatic, impact, scrape and break sounds. A hard landing is audible even when it causes no damage.
 Keep generated samples shared, playback local to the bout, and feedback independent of scoring.
+Spatial effects follow the physical source. Each venue adds different early reflections. Keep speech
+and impact sounds clear over the crowd and adaptive music. Replays stay silent. Workshop ambience
+stops during practice. Use the [local sample bank](../audio/README.md) for optional original recordings.
 
 ## Implementation plan
 

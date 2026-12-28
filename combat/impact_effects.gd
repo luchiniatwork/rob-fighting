@@ -11,6 +11,10 @@ var _sparks := ArenaMetal.paint(Color("ff6e11"))
 var _hot := ArenaMetal.paint(Color("ffe075"))
 var _scrap := ArenaMetal.paint(Color("9a704f"), 0.44)
 var _sound := AudioStreamPlayer.new()
+var venue := FoundryArena.Venue.FOUNDRY
+var _direct: Array[AudioStreamPlayer3D] = []
+var _returns: Array[int] = []
+var _next := 0
 var _rng := RandomNumberGenerator.new()
 var _pieces: Array[Fragment] = []
 
@@ -27,9 +31,12 @@ func _ready() -> void:
 	var mix := AudioStreamPolyphonic.new()
 	mix.polyphony = VOICE_LIMIT
 	_sound.stream = mix
+	_sound.bus = SoundBank.BUS
 	if sound_enabled and DisplayServer.get_name() != "headless":
 		for kind in CombatFoley.HITS:
-			CombatFoley.clip(kind)
+			CombatFoley.reflection(kind, venue)
+		for index in VOICE_LIMIT:
+			_direct.append(SoundBank.spatial(self))
 	add_child(_sound)
 
 
@@ -37,7 +44,15 @@ func clear() -> void:
 	for piece in _pieces:
 		piece.mesh.free()
 	_pieces.clear()
+	stop_audio()
+
+
+func stop_audio() -> void:
+	for voice in _direct:
+		voice.stop()
 	_sound.stop()
+	_returns.clear()
+	_next = 0
 
 
 func burst(hit: CombatImpact, broken: bool, slot := 0) -> float:
@@ -46,7 +61,7 @@ func burst(hit: CombatImpact, broken: bool, slot := 0) -> float:
 		force = maxf(force, 0.60)
 	if broken:
 		force = maxf(0.72, force)
-	if sound_enabled and (broken or hit.kind != "flame") and DisplayServer.get_name() != "headless":
+	if not _direct.is_empty() and (broken or hit.kind != "flame"):
 		_play_hit(hit, broken, force)
 	var count := 3 + roundi(19 * force)
 	if reduced_motion:
@@ -76,6 +91,13 @@ func burst(hit: CombatImpact, broken: bool, slot := 0) -> float:
 
 
 func _process(delta: float) -> void:
+	if _sound.playing:
+		var playback := _sound.get_stream_playback() as AudioStreamPlaybackPolyphonic
+		for i in range(_returns.size() - 1, -1, -1):
+			if not playback.is_stream_playing(_returns[i]):
+				_returns.remove_at(i)
+		if _returns.is_empty():
+			_sound.stop()
 	for index in range(_pieces.size() - 1, -1, -1):
 		var piece := _pieces[index]
 		piece.life -= delta
@@ -107,6 +129,17 @@ func _play_hit(hit: CombatImpact, broken: bool, force: float) -> void:
 	if not _sound.playing:
 		_sound.play()
 	var voices := _sound.get_stream_playback() as AudioStreamPlaybackPolyphonic
-	var level := gain_db + lerpf(-17.0, -7.5, force)
+	var level := gain_db + lerpf(-17.0, -6.0, force)
 	var pitch := _rng.randf_range(0.92, 1.08) * lerpf(1.10, 0.84, force)
-	voices.play_stream(CombatFoley.clip(kind), 0.0, level, pitch)
+	# Reserve one direct slot for breakage even under continuous twin saws.
+	var direct := _direct.back() as AudioStreamPlayer3D if broken else _direct[_next]
+	if not broken:
+		_next = (_next + 1) % (VOICE_LIMIT - 1)
+	direct.stream = CombatFoley.clip(kind)
+	direct.global_position = hit.point
+	direct.volume_db = level
+	direct.pitch_scale = pitch
+	direct.play()
+	var id := voices.play_stream(CombatFoley.reflection(kind, venue), 0.0, level - 4.0, pitch)
+	if id >= 0:
+		_returns.append(id)
