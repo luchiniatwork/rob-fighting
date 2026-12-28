@@ -45,7 +45,8 @@ func configure(left: RobotSpec, right: RobotSpec, local_versus: bool = false) ->
 	self.local_versus = local_versus
 
 
-func set_presentation(steady: bool, sound: bool, gain_db := 0.0, markers := false) -> void:
+func set_presentation(steady: bool, sound: bool, gain_db := 0.0, markers := false, high_quality := false) -> void:
+	$Arena.high_quality = high_quality
 	$Camera.reduced_motion = steady
 	effects.sound_enabled = sound
 	effects.gain_db = gain_db
@@ -96,6 +97,7 @@ func restart() -> void:
 		body.remember_motion()
 		var skin := FighterSkin.new()
 		body.add_child(skin)
+		skin.high_quality = arena.high_quality
 		skin.build(body, slot)
 		_skins.append(skin)
 		fighters.append(body)
@@ -253,6 +255,10 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	camera.frame(fighters, delta)
 	_hud.track(camera, fighters)
+	if arena.high_quality:
+		for slot in 2:
+			if _skins[slot].layout:
+				_skins[slot].layout.reflect_rival(fighters[1 - slot].global_position, FighterSkin.COLORS[1 - slot])
 
 
 func _refresh() -> void:

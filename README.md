@@ -20,8 +20,9 @@ Use **Arrows / D-pad** to move, **Enter / A** to select, and **Esc / B** to go b
 
 - **Pit school** teaches driving, lining up and flipping an idle target. It also explains builds and contracts.
   Use the keyboard, a controller, or the lesson's on-screen controls.
-- **Settings & controls** saves camera, robot label, and sound preferences across modes.
+- **Settings & controls** saves camera, robot label, sound and arena graphics preferences across modes.
   Choose **Steady** for reduced motion. Choose **Quiet** or **Off** to reduce or mute the sound.
+  **Low** graphics is the default. **High** adds reflections, glow, more effects and larger crowds.
 - **Career** starts or resumes an autosaved team. Start with $925 and an antweight flipper plan.
 - **Robot library** → **Open sandbox** to build, or **Practice now** to drive. All parts are available.
   Switch to **No cap** to try overweight designs. Overweight designs can only enter no-cap practice.

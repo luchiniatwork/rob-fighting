@@ -137,8 +137,14 @@ func _settings() -> void:
 			settings.markers = bool(index)
 			_save_settings()
 	)
+	desk.option(options, "Graphics", ["Arena graphics   /   Low", "Arena graphics   /   High"], int(settings.high_quality),
+		func(index: int):
+			settings.high_quality = bool(index)
+			_save_settings()
+	)
+	desk.note(options, "High adds reflections, glow, more effects and spectators. Choose Low for faster play.")
 	desk.space(options)
-	desk.note(options, "Career, Free Mode and practice share these settings. V switches cameras for one bout. Robot labels identify each driver without relying on paint color.")
+	desk.note(options, "Career, Free Mode and practice share these settings. V switches cameras for one bout.")
 	var help := desk.column()
 	desk.label(help, "DRIVE     /     TOOLS 1 + 2     /     BRAKE", Ink.AMBER)
 	desk.label(help, "P1     WASD      ·      Space + E      ·      F")

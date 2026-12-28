@@ -167,3 +167,16 @@ machine paths outside the repository. See the [roadmap](../ROADMAP.md) for accep
   their stroke state. The lifter lowers under load. Adjusted campaign approach delays, not match rules.
 - All 50 checks in `tests/live_geometry.gd` and all 22 isolated suites passed. The rendered run at
   1280×720 also verified hazard misses, subsequent hits and blade release on the software renderer.
+
+## Phase 8 — Rendering, materials and visible damage
+
+- Batched component geometry by moving group. Added mapped finishes, per-part wear, exposed wiring,
+  localized smoke, dust, fire and arcs. High adds reflections, glow, grading, lighting and side stands.
+  Low remains the default. Settings v2 reads older preferences without writing on load.
+- After integrating the physics corrections, all 23 suites passed via `tests/run.sh`. The rendered
+  `tests/rendering.gd` and `tests/live_geometry.gd` runs passed 129 and 10 checks respectively.
+  Checked the settings menu, detached blade, reduced motion and matching wide views of intact,
+  inverted and damaged robots in all three venues. Visual comparisons used controlled poses and hits.
+- The rendering worktree benchmark at 1280×720 measured mean Low/High frame times of 41.77/88.96 ms
+  in Foundry, 43.97/91.57 ms in Breakwater and 57.36/95.17 ms in Switchyard. High is slow on software.
+  These are Xvfb and Mesa llvmpipe results, not native GPU measurements. Inputs were simulated.

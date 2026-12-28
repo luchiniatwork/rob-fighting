@@ -113,11 +113,11 @@ adding detail. Keep workshop and showcase supports in their own views.
 | Technique | Decision |
 | --- | --- |
 | Detailed geometry | Model working parts, teeth, treads and pivots. Show the underside of each module, not a rectangle representing the collision hull. |
-| PBR textures | Use a shared brushed roughness map on exposed robot metals. Keep rubber matte and paint legible. The three arena decks use albedo artwork, not full material map sets. |
-| Planar reflections | Omit the mirrored scene pass. The matte, marked floor needs contact shadows, not a second image of the fighters. |
-| Emissive bloom | Lamps and strips emit; there is no bloom pass. Keep small indicators distinct from sparks and team markings. |
-| Volumetric smoke | Omit it. The flame cone shows reach, and sparks and debris show contact without lingering over the fight. Godot's volumetric fog requires Forward+. |
-| Color grading | Use venue palettes and lighting, not a global color correction or LUT. Keep team colors consistent across venues. |
+| PBR textures | Pack normal, roughness and wear data into a shared texture. Apply damage independently per module. Keep rubber matte and paint legible. |
+| Planar reflections | No mirrored floor pass. High approximates arena lights and the moving opponent in metal reflections. |
+| Emissive bloom | High adds restrained additive glow to the arena. Keep lamps distinct from sparks and team markings. |
+| Volumetric smoke | Use short, localized smoke sprites rather than Forward+ volumetric fog. Steady hides transient emissions but retains scars and exposed wiring. |
+| Color grading | High adjusts 3D contrast and venue saturation. Do not grade the HUD or menus. |
 | Interior mapping | No windows or facades need simulated rooms. Expose the real modules when armor comes off. |
 
 ### Sound

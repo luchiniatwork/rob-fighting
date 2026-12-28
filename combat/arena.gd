@@ -10,6 +10,7 @@ enum Venue { FOUNDRY, BREAKWATER, SWITCHYARD }
 const NAMES := ["Foundry", "Breakwater", "Switchyard"]
 
 var venue := Venue.FOUNDRY
+var high_quality := false
 var hazards := false
 var drums := false
 var devices: Array[ArenaHazard] = []
@@ -31,7 +32,6 @@ func _ready() -> void:
 	var floor_mesh := PlaneMesh.new()
 	floor_mesh.size = LIMIT * 2.0
 	Metal.place(self, floor_mesh, Vector3.ZERO, paint)
-	Metal.box(self, Vector3(48, 0.5, 48), Vector3.DOWN * 1.1, _shadow)
 	if venue == Venue.BREAKWATER:
 		_steel = Metal.paint(Color("28545d"), 0.35)
 		_strip = Metal.paint(Color("64ffdc"), 0.1, 1.2)
@@ -62,6 +62,9 @@ func _ready() -> void:
 		add_child(side)
 		side.rotation.y = i * PI * 0.5
 		_perimeter(side, i % 2 == 0)
+	var gallery := ArenaGallery.new()
+	add_child(gallery)
+	gallery.build(venue, high_quality)
 
 
 # Raked corner rails deflect a head-on push back into play.
@@ -98,23 +101,48 @@ func _pier(sign_z: int) -> void:
 
 
 func _lighting() -> void:
-	var environment := WorldEnvironment.new()
-	environment.environment = Environment.new()
-	environment.environment.background_mode = Environment.BG_COLOR
-	environment.environment.background_color = Color("0f1826")
-	environment.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.environment.ambient_light_color = Color("c9ddff")
-	environment.environment.ambient_light_energy = 0.46
-	add_child(environment)
+	var world := WorldEnvironment.new()
+	var env := Environment.new()
+	world.environment = env
+	env.background_mode = Environment.BG_COLOR
+	# The visible space outside the stands needs no full-screen apron mesh.
+	env.background_color = Color("101d30")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = [Color("cbdfff"), Color("b4e2f7"), Color("d6cdff")][venue]
+	env.ambient_light_energy = 0.43
+	# Only the arena's 3D pass is graded. Never tint the HUD or menus.
+	env.adjustment_enabled = high_quality
+	env.adjustment_contrast = 1.054
+	env.adjustment_saturation = [0.98, 0.95, 1.02][venue]
+	env.glow_enabled = high_quality
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	env.glow_intensity = 0.22
+	env.glow_hdr_threshold = 1.12
+	env.glow_bloom = 0.0
+	add_child(world)
 	var key := DirectionalLight3D.new()
-	key.rotation_degrees = Vector3(-49.0, -36.0, 0)
-	key.light_energy = 0.94
+	key.rotation_degrees = Vector3(-55.0, -31.0, 0)
+	key.light_color = Color("fff4df")
+	key.light_energy = 0.92
 	key.shadow_enabled = true
 	# One shadow projection covers this compact arena. Multiple cascades
 	# redraw hundreds of small robot details with little change on screen.
 	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	key.directional_shadow_max_distance = 32.0
 	add_child(key)
+	if high_quality:
+		var rim := DirectionalLight3D.new()
+		rim.rotation_degrees = Vector3(-21, 147, 0)
+		rim.light_color = [Color("aadfff"), Color("87ffed"), Color("ffaba0")][venue]
+		rim.light_energy = 0.39
+		add_child(rim)
+		for x in [-1, 1]:
+			var bank := OmniLight3D.new()
+			bank.position = Vector3(6 * x, 4.7, -2)
+			bank.omni_range = 8.5
+			bank.light_color = rim.light_color
+			bank.light_energy = 1.35
+			add_child(bank)
 
 
 func _solid(parent: Node3D, size: Vector3, at: Vector3, layer: int) -> void:

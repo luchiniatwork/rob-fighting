@@ -3,8 +3,8 @@
 Design intent: [game design](docs/DESIGN.md). Check results, fixes, and limitations: [work log](docs/WORKLOG.md).
 A checked box means the integrated game passed its check, not that someone started writing the code.
 
-**Phases 1–7 are complete.** Next: improve rendering, materials and visible damage. Phase 8 is critical,
-9–13 are high priority, and 14 is optional. See the [implementation plan](docs/DESIGN.md#implementation-plan)
+**Phases 1–8 are integrated.** Next: workshop and customization after independent physics verification.
+Phases 9–13 are high priority, and 14 is optional. See the [implementation plan](docs/DESIGN.md#implementation-plan)
 for the order of work, dependencies and design constraints.
 
 ## 1 — Combat prototype
@@ -90,10 +90,10 @@ and confirm that flips, self-righting, count-outs and judging still work.
 
 ## 8 — Rendering, materials and visible damage
 
-- [ ] Build detailed original component models and PBR materials with normal, roughness and wear maps.
-- [ ] Improve lighting and dynamic reflections. Add restrained emissive bloom, color grading and graphics presets.
-- [ ] Add localized smoke, dust, fire and electrical effects, persistent damage marks and exposed wiring.
-- [ ] Add arena structures, spectators and industrial details without blocking the shared camera.
+- [x] Build detailed original component models and PBR materials with normal, roughness and wear maps.
+- [x] Improve lighting and dynamic reflections. Add restrained emissive bloom, color grading and graphics presets.
+- [x] Add localized smoke, dust, fire and electrical effects, persistent damage marks and exposed wiring.
+- [x] Add arena structures, spectators and industrial details without blocking the shared camera.
 
 **Exit:** Compare the same intact, overturned and damaged robot in all three venues at low and high settings.
 Identify exposed parts, hazards and team markers at the widest zoom. Record frame times and check reduced motion.

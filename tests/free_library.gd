@@ -71,12 +71,28 @@ func _run() -> void:
 		var options := menu.desk.find_child("Robot%d" % side, true, false) as OptionButton
 		_check(options.is_item_disabled(slot), "can't enter a sandbox-only robot for P%d" % (side + 1))
 	menu.free()
-	for bad in ['{', '{"version":"1","steady":true,"sound":false}', '{"version":1,"steady":"yes","sound":false}']:
+	for bad in ['{', '{"version":"1","steady":true,"sound":false}', '{"version":1,"steady":"yes","sound":false}',
+			'{"version":1.5,"steady":true,"sound":false,"high_quality":true}',
+			'{"version":99,"steady":true,"sound":false,"high_quality":true}']:
 		var file := FileAccess.open(FreeSettings.PATH, FileAccess.WRITE)
 		file.store_string(bad)
 		file.close()
 		var preferences := FreeSettings.new()
-		_check(not preferences.steady and preferences.sound, "malformed settings leave defaults intact")
+		_check(not preferences.steady and preferences.sound and not preferences.high_quality, "malformed settings leave defaults intact")
+	for version in [1, 2]:
+		var file := FileAccess.open(FreeSettings.PATH, FileAccess.WRITE)
+		var old := JSON.stringify({"version": version, "steady": true, "sound": true,
+			"quiet": true, "markers": false, "high_quality": "yes"})
+		file.store_string(old)
+		file.close()
+		var preferences := FreeSettings.new()
+		_check(not preferences.high_quality and preferences.steady and preferences.quiet and not preferences.markers,
+			"v1 or invalid quality defaults to Low without resetting other preferences")
+		_check(FileAccess.get_file_as_string(FreeSettings.PATH) == old, "no settings rewrite on load")
+		preferences.high_quality = true
+		_check(preferences.save() and FreeSettings.new().high_quality, "migrate to High on save")
+		preferences.high_quality = false
+		_check(preferences.save() and not FreeSettings.new().high_quality, "return to Low on save")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(FreeSettings.PATH))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://workshop_1.json"))
 	print("Free library: %d failures" % failures)

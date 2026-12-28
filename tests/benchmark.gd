@@ -5,6 +5,7 @@ const MATCH := preload("res://combat/match.tscn")
 const PAIRS := [["flipper", "wedge"], ["saw", "hammer"], ["lifter", "saw"]]
 var rendered := DisplayServer.get_name() != "headless"
 var hits := 0
+var high := "--high" in OS.get_cmdline_user_args()
 
 
 func _initialize() -> void:
@@ -17,13 +18,13 @@ func _run() -> void:
 		quit(1)
 		return
 	print(OS.get_processor_name(), " / ", RenderingServer.get_video_adapter_name(), " / ", root.size,
-		" / ", DisplayServer.get_name(), " / physics Hz ", Engine.physics_ticks_per_second)
+		" / ", DisplayServer.get_name(), " / physics Hz ", Engine.physics_ticks_per_second, " / High" if high else " / Low")
 	for i in PAIRS.size():
 		var bout: CombatMatch = MATCH.instantiate()
 		var pair: Array = PAIRS[i]
 		bout.configure(RobotAssembly.build(RobotBlueprint.starter(pair[0])),
 			RobotAssembly.build(RobotBlueprint.starter(pair[1])))
-		bout.set_presentation(false, true, 0.0, true)
+		bout.set_presentation(false, true, 0.0, true, high)
 		bout.venue = i
 		bout.drums = i == 2
 		bout.hazards = i != 0

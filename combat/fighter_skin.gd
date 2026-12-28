@@ -6,9 +6,10 @@ const COLORS := [Color("00b3d5"), Color("f87122")]
 
 var _fighter: Fighter
 var reduced_motion := false
-var _scorched: Dictionary = {}
-var _burn := Metal.paint(Color("491f19"), 0.22)
-var _fracture := Metal.paint(Color("ff8827"), 0.12, 0.65)
+var high_quality := false
+var _wear: Dictionary[String, float] = {}
+var _tears: Dictionary[String, ModuleScars] = {}
+var _effects: ModuleEffects
 var layout: RobotVisuals
 var _roller: MeshInstance3D
 var _blade: Node3D
@@ -26,8 +27,11 @@ func build(body: Fighter, slot: int) -> void:
 	_fighter = body
 	_paint = Metal.paint(COLORS[slot], 0.18, 0.1)
 	if body.spec.has_layout():
-		layout = RobotVisuals.build(body.spec, COLORS[slot])
+		layout = RobotVisuals.build(body.spec, COLORS[slot], high_quality)
 		add_child(layout)
+		_effects = ModuleEffects.new()
+		_effects.high_quality = high_quality
+		add_child(_effects)
 		body.detached.connect(_detach)
 		for part in body.spec.parts:
 			if part.function == "drive":
@@ -145,6 +149,8 @@ func _jet(parent: Node3D, item: RobotCondition.Module) -> void:
 func _detach(scrap: LooseModule) -> void:
 	# Do not duplicate socket subtrees: each gets its own loose body.
 	var model := layout.by_id[scrap.part_id]
+	_effects.stop(scrap.part_id)
+	layout.wear(scrap.part_id, 1.0)
 	for child in model.get_children():
 		if child.name != &"Jet" and not layout.by_id.has(String(child.name)):
 			var copy := child.duplicate() as Node3D
@@ -154,6 +160,25 @@ func _detach(scrap: LooseModule) -> void:
 			if child == _blade:
 				copy.global_transform = _blade.global_transform
 	model.hide()
+
+
+func _damage(item: RobotCondition.Module, node: Node3D) -> void:
+	var part := item.data
+	var id: String = part.id
+	# Career installs may already have lost armor before this bout.
+	var loss := 1.0 - item.remaining / float(PartCatalog.PARTS[part.definition].armor)
+	if loss <= _wear.get(id, 0.0):
+		return
+	_wear[id] = loss
+	layout.wear(id, loss)
+	if loss < 0.15:
+		return
+	if not _tears.has(id):
+		_tears[id] = ModuleScars.mount(node, part)
+	if not item.damage_source.is_empty():
+		_effects.vent(id)
+	if loss >= 0.50 or item.bent:
+		_tears[id].split(part.power_w > 0.0 or part.function == "power")
 
 
 func _sync_modules(delta: float) -> void:
@@ -166,11 +191,7 @@ func _sync_modules(delta: float) -> void:
 		node.visible = item.intact()
 		if not node.visible:
 			continue
-		if item.integrity() < 0.85 and not _scorched.has(part.id):
-			_scorched[part.id] = true
-			var top: Vector3 = Vector3.UP * (part.size.y * 0.5 + 0.03)
-			Metal.box(node, Vector3(0.14, 0.02, 0.13), top, _burn).rotation.y = 0.4
-			Metal.box(node, Vector3(0.028, 0.025, 0.18), top, _fracture).rotation.y = -0.65
+		_damage(item, node)
 		if part.parent != "":
 			node.transform = condition.modules[part.parent].pose.affine_inverse() * item.pose
 		elif part.weapon == "lifter" or item.dented:
@@ -191,6 +212,7 @@ func _sync_modules(delta: float) -> void:
 func _process(delta: float) -> void:
 	if layout:
 		_sync_modules(0.0 if _fighter.freeze else delta)
+		_effects.update(_fighter, _tears, delta, reduced_motion)
 	var spin := _fighter.global_basis.z.dot(_fighter.linear_velocity) * delta / _fighter.tyre_radius
 	for wheel in _wheels:
 		if layout:
