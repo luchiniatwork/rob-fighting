@@ -16,6 +16,8 @@ const ROTOR_SPEED := {"saw": 107.0, "vertical": 85.0, "horizontal": 65.0}
 static func advance(body: Fighter, delta: float) -> void:
 	var condition := body.condition
 	for item in condition.tools:
+		if not item.intact():
+			continue
 		var part := item.data
 		var held := body.command.held(part.group)
 		var power := condition.power * item.integrity()
@@ -111,23 +113,25 @@ static func contacts(body: Fighter, rival: Fighter, delta: float) -> Array[Comba
 	var path := now.origin - before.origin
 	var nearest := clampf(-before.origin.dot(path) / maxf(0.00001, path.length_squared()), 0.0, 1.0)
 	var close := (before.origin + path * nearest).length_squared() < 36.0
-	var boxes: Array[AABB] = []
+	var volumes: Array[RobotVolume] = []
 	if close:
 		for module in rival.condition.modules.values():
 			if module.intact():
-				boxes.append(module.bounds())
+				volumes.append_array(module.volumes)
 		if not rival.spec.has_layout():
-			boxes.append(AABB(-rival.spec.hull_size * 0.5, rival.spec.hull_size))
+			var deck := RobotVolume.new(rival.spec.hull_size)
+			deck.place(Transform3D.IDENTITY)
+			volumes.append(deck)
 	for item in body.condition.tools:
 		if not item.intact():
 			continue
 		var hit: CombatImpact
 		if item.data.weapon == "flame":
-			hit = _heat(item, now * item.pose, rival, boxes, delta)
+			hit = _heat(item, now * item.pose, rival, volumes, delta)
 		elif close and item.data.weapon == "hammer" and item.firing:
-			hit = _smash(item, body, rival, before, now, boxes)
+			hit = _smash(item, body, rival, before, now, volumes)
 		elif close and item.spin > 0.32 and item.cooldown <= 0.0:
-			var contact: Variant = _sweep(item, before * item.previous_pose, now * item.pose, boxes)
+			var contact: Variant = _sweep(item, before * item.previous_pose, now * item.pose, volumes)
 			if contact != null:
 				hit = _cut(item, body, rival, contact)
 		if hit:
@@ -139,15 +143,15 @@ static func contacts(body: Fighter, rival: Fighter, delta: float) -> Array[Comba
 # Commit to one arc, even on a tap. Sweep the hammer face between physical
 # frames in the rival's coordinates. The return stroke cannot score.
 static func _smash(item: RobotCondition.Module, body: Fighter, rival: Fighter,
-		before: Transform3D, now: Transform3D, boxes: Array[AABB]) -> CombatImpact:
+		before: Transform3D, now: Transform3D, volumes: Array[RobotVolume]) -> CombatImpact:
 	var first := INF
 	var contact := Vector3.ZERO
 	for lane in [-0.14, 0.0, 0.14]:
 		var toe := Vector3(lane, -item.data.size.y * 0.5, 0.0)
 		var start := before * (item.previous_pose * toe)
 		var end := now * (item.pose * toe)
-		for box in boxes:
-			var point: Variant = box.grow(0.04).intersects_segment(start, end)
+		for volume in volumes:
+			var point: Variant = volume.cast(start, end, 0.04)
 			if point != null and start.distance_squared_to(point) < first:
 				contact = point
 				first = start.distance_squared_to(point)
@@ -165,7 +169,7 @@ static func nozzle(item: RobotCondition.Module) -> Transform3D:
 
 
 static func _heat(item: RobotCondition.Module, pose: Transform3D, rival: Fighter,
-		boxes: Array[AABB], delta: float) -> CombatImpact:
+		volumes: Array[RobotVolume], delta: float) -> CombatImpact:
 	var jet := pose * nozzle(item)
 	var contact := Vector3.ZERO
 	var depth := INF
@@ -174,8 +178,8 @@ static func _heat(item: RobotCondition.Module, pose: Transform3D, rival: Fighter
 		for step in range(1, 25):
 			var distance := REACH * step / 24.0
 			var axis := jet.origin - jet.basis.z * distance
-			for box in boxes:
-				var point := axis.clamp(box.position, box.end)
+			for volume in volumes:
+				var point := volume.closest(axis)
 				var offset := point - jet.origin
 				var along := -offset.dot(jet.basis.z)
 				if along <= 0 or along > REACH or along >= depth:
@@ -200,7 +204,7 @@ static func _heat(item: RobotCondition.Module, pose: Transform3D, rival: Fighter
 # motion and the actual angular distance (not the shortest wrapped angle).
 # The largest bar chord misses its arc by < 7 mm at this subdivision.
 static func _sweep(item: RobotCondition.Module, before: Transform3D, now: Transform3D,
-		boxes: Array[AABB]) -> Variant:
+		volumes: Array[RobotVolume]) -> Variant:
 	var kind: String = item.data.weapon
 	var teeth := 2 if kind == "horizontal" else 8
 	var axis := Vector3.RIGHT if kind == "vertical" else Vector3.UP
@@ -233,8 +237,8 @@ static func _sweep(item: RobotCondition.Module, before: Transform3D, now: Transf
 			var end := next * edge
 			var closest := INF
 			var contact: Variant = null
-			for box in boxes:
-				var entry: Variant = box.grow(0.04).intersects_segment(start, end)
+			for volume in volumes:
+				var entry: Variant = volume.cast(start, end, 0.04)
 				if entry != null and start.distance_squared_to(entry) < closest:
 					closest = start.distance_squared_to(entry)
 					contact = entry

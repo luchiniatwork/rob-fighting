@@ -10,6 +10,8 @@ var _lamp := ArenaMetal.paint(Color("ff973c"), 0.12, 1.0)
 
 
 func _ready() -> void:
+	# The pressure strip reaches the wheel bump stops at normal ride height.
+	_trigger(RADIUS, 0.0, 0.08)
 	var iron := ArenaMetal.paint(Color("162235"), 0.55)
 	var steel := ArenaMetal.paint(Color("8896a2"), 0.42)
 	ArenaMetal.cylinder(self, RADIUS + 0.1, 0.04, Vector3.DOWN * 0.01, iron)
@@ -43,13 +45,14 @@ func advance(delta: float) -> void:
 
 
 func contact(body: Fighter) -> CombatImpact:
-	var offset := body.global_position - global_position
-	if cooldown > 0.0 or offset.y > 0.56 or offset.slide(Vector3.UP).length() > RADIUS:
+	if cooldown > 0.0:
+		return null
+	var point: Variant = _overlap(body)
+	if point == null:
 		return null
 	cooldown = RELOAD
 	_lamp.emission_enabled = false
 	_lamp.albedo_color = Color("655752")
 	var toward_center := -global_position.slide(Vector3.UP).normalized()
 	var lift := (Vector3.UP * 5.2 + toward_center * 2.8) * minf(body.mass, 26.0)
-	var point := body.global_position - Vector3.UP * 0.26 - toward_center * 0.29
 	return CombatImpact.new("floor ram", point, Vector3.UP, 13.0, lift)

@@ -50,7 +50,7 @@ func _drive(driver: Fighter, opponent: Fighter, delta: float) -> CombatCommand:
 		lead = 0.0
 	elif skill == Skill.ACE:
 		# Estimate intercept from closing range and compensate for our own skid.
-		lead = clampf((offset.length() - reach) / maxf(4.0, driver.spec.top_speed), 0.0, 0.55)
+		lead = clampf((offset.length() - reach) / maxf(4.0, driver.top_speed()), 0.0, 0.55)
 		offset -= driver.global_basis.x * driver.linear_velocity.dot(driver.global_basis.x) * lead * 0.5
 	var route := offset + opponent.linear_velocity * lead
 	if tactic == Tactic.FLANK:

@@ -42,11 +42,19 @@ static func preview(draft: RobotBlueprint, enforce_cap: bool = true) -> Dictiona
 	for part in spec.parts:
 		inertia += moment(part.mass, part.size, part.transform, spec.center_of_mass).y
 	report.inertia = inertia
-	var traction := clampf(1.0 - absf(spec.center_of_mass.x) * 0.65, 0.6, 1.0)
+	var traction := _traction(spec.center_of_mass)
 	spec.acceleration = clampf(traction * thrust / maxf(1.0, spec.mass), 0.0, 24.0)
 	spec.top_speed = speeds / maxi(drives, 1)
-	spec.turn_rate = clampf(0.08 * traction * thrust / maxf(inertia, 1.0), 0.0, 4.8)
+	spec.turn_rate = turn_limit(thrust, spec.center_of_mass, inertia)
 	return report
+
+
+static func _traction(center: Vector3) -> float:
+	return clampf(1.0 - absf(center.x) * 0.65, 0.6, 1.0)
+
+
+static func turn_limit(thrust: float, center: Vector3, yaw_inertia: float) -> float:
+	return clampf(0.08 * _traction(center) * thrust / maxf(yaw_inertia, 1.0), 0.0, 4.8)
 
 
 # Principal-axis approximation in chassis coordinates. Rotate the cuboid's

@@ -31,7 +31,7 @@ func update(slot: int, body: Fighter) -> void:
 	var thrust := maxf(absf(body.command.throttle), absf(body.command.steering))
 	var load := thrust * (body.condition.drive.x + body.condition.drive.y) * 0.5
 	var travel := body.linear_velocity.slide(Vector3.UP).length()
-	var speed := clampf(travel / body.spec.top_speed, 0.0, 1.0)
+	var speed := clampf(travel / maxf(0.01, body.top_speed()), 0.0, 1.0)
 	# A loaded motor growls at a standstill. Rolling adds tread noise as it coasts.
 	var roll := 0.32 * speed if body.mobile else 0.0
 	_loop(voices.drive, maxf(load, roll), 0.76 + speed * 0.57 + 0.11 * thrust, -20.0)

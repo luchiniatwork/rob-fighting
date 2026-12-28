@@ -147,7 +147,12 @@ func _detach(scrap: LooseModule) -> void:
 	var model := layout.by_id[scrap.part_id]
 	for child in model.get_children():
 		if child.name != &"Jet" and not layout.by_id.has(String(child.name)):
-			scrap.add_child(child.duplicate())
+			var copy := child.duplicate() as Node3D
+			scrap.add_child(copy)
+			# The loose body is already raised. The skin animated the blade
+			# inside a stationary mount, so transfer it in world space.
+			if child == _blade:
+				copy.global_transform = _blade.global_transform
 	model.hide()
 
 

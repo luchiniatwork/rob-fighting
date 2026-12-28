@@ -62,6 +62,7 @@ func assemble(build: RobotSpec) -> void:
 		running_gear = WheelDrive.new(condition)
 		hull = RobotHull.new(self)
 		condition.geometry_changed.connect(_sync_damage)
+		condition.power_lost.connect(_park_tools)
 		tyre_radius = RobotHull.RADIUS
 		nose_length = half.z
 		var ramp: Dictionary = {}
@@ -116,6 +117,10 @@ func _legacy_shapes(half: Vector3, blade_width: float, heel: float) -> void:
 	blade.margin = 0.01
 	_shape(blade, hinge())
 	_ramp_shape = get_child(-1)
+
+
+func top_speed() -> float:
+	return running_gear.top_speed if running_gear else spec.top_speed
 
 
 func hinge() -> Vector3:
@@ -230,6 +235,14 @@ func advance_tool(delta: float) -> void:
 			mobile = false
 
 
+func _park_tools() -> void:
+	reloading = 0.0
+	_spent = false
+	if _ramp_shape:
+		_ramp_shape.disabled = false
+	hull.update_tools()
+
+
 func _advance_ramp(ramp: RobotCondition.Module, previous: float, delta: float) -> void:
 	if ramp and ramp.data.weapon == "lifter":
 		if ramp.intact():
@@ -247,10 +260,6 @@ func _advance_ramp(ramp: RobotCondition.Module, previous: float, delta: float) -
 	if spec.weapon != &"flipper" or (ramp and not ramp.intact()):
 		return
 	if condition.power <= 0.0:
-		# A dead valve cannot keep a spent blade suspended or intangible.
-		_ramp_shape.disabled = false
-		if ramp:
-			ramp.stroke = 0.0
 		return
 	var strength := flipper_strength()
 	var group: int = ramp.data.group if ramp else 1

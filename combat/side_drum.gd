@@ -11,6 +11,7 @@ var _direction := 1.0
 
 
 func _ready() -> void:
+	_trigger(RADIUS, 0.15, 0.77)
 	_direction = signf(position.x * position.z)
 	var steel := ArenaMetal.paint(Color("cad0dc"), 0.4)
 	var dark := ArenaMetal.paint(Color("162338"), 0.5)
@@ -58,16 +59,13 @@ func advance(delta: float) -> void:
 func contact(body: Fighter) -> CombatImpact:
 	if cooldown > 0.0:
 		return null
-	var axis := global_position + Vector3.UP * clampf(body.global_position.y, 0.15, 0.77)
-	var half := body.spec.hull_size * 0.5
-	var point := body.to_global(body.to_local(axis).clamp(-half, half))
-	var offset := point - axis
-	if offset.length() > RADIUS:
+	var point: Variant = _overlap(body)
+	if point == null:
 		return null
 	cooldown = RESET
 	_lamp.emission_enabled = false
 	_lamp.albedo_color = Color("563641")
-	var inward := offset.slide(Vector3.UP).normalized()
+	var inward := global_position.direction_to(point).slide(Vector3.UP).normalized()
 	var tangent := Vector3.UP.cross(inward) * _direction
 	var kick := (inward * 3.2 + tangent * 5.0) * minf(body.mass, 26.0)
 	return CombatImpact.new("drum", point, inward, 21.0, kick)

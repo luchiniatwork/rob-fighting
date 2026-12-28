@@ -212,12 +212,12 @@ func _drive_round() -> void:
 		# Let the rival commit before closing. On a mirror match, wind
 		# up the saws immediately rather than meeting a full-speed pair cold.
 		var delay: Dictionary = {
-			"antweight": {"zip": 16},
+			"antweight": {"zip": 6},
 			"beetleweight": {"latch": 12, "shear": 16},
 			"featherweight": {"hoist": 6},
-			"lightweight": {"twin": 6},
-			"middleweight": {"morse": 6, "ballast": 6, "gale": 6},
-			"heavyweight": {"arc": 6, "ballast": 12},
+			"lightweight": {"twin": 6, "torch": 24, "chisel": 4},
+			"middleweight": {"morse": 6, "ballast": 6},
+			"heavyweight": {"arc": 6, "ballast": 16, "crown": 12},
 		}
 		await _wait(delay.get(division, {}).get(rival, 0))
 		if division == "beetleweight" and rival == "twin":

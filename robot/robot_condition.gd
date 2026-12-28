@@ -4,6 +4,7 @@ extends RefCounted
 ## the pose, wear and actuator state here never go into the draft or spec.
 
 signal geometry_changed
+signal power_lost
 
 class Module:
 	var dented := false
@@ -11,6 +12,7 @@ class Module:
 	var data: Dictionary
 	var pose: Transform3D
 	var previous_pose: Transform3D
+	var volumes: Array[RobotVolume] = []
 	var rotation_step := 0.0
 	var remaining: float
 	var disabled_by := ""
@@ -150,6 +152,7 @@ func _refresh() -> void:
 			"drive": thrust[_side(part)] += PartCatalog.PARTS[part.definition].thrust * item.integrity()
 	# Keep enough current in reserve for all connected actuators. This
 	# limits peak output, not the energy billed to an idle motor.
+	var was_powered := power > 0.0
 	power = minf(1.0, _supply_w / maxf(rated, 1.0)) if control else 0.0
 	drive = thrust / _rated.max(Vector2.ONE) * power
 	if power <= 0.0:
@@ -157,7 +160,16 @@ func _refresh() -> void:
 			item.stalled = false
 			item.load = 0.0
 			item.spin = 0.0
+			item.rotation_step = 0.0
 			item.firing = false
+			# The load-bearing lifter bleeds down in advance(). Other
+			# actuators spring home; never move already detached hardware.
+			if item.intact() and item.data.weapon != "lifter":
+				item.stroke = 0.0
+				item.pose = item.data.transform
+				item.previous_pose = item.pose
+		if was_powered:
+			power_lost.emit()
 
 
 # Called once per live physics tick, not from the skin or HUD. Pack
@@ -199,13 +211,22 @@ func strike(point: Vector3, incoming: Vector3, amount: float, source: String) ->
 	var direction := incoming.normalized()
 	var start := point - direction * (0.9 if source == "ram" else 0.12)
 	var layers: Array[Dictionary] = []
-	for item in modules.values():
+	for item: Module in modules.values():
 		if not item.intact():
 			continue
-		var box: AABB = item.bounds().grow(0.045)
-		var entry: Variant = box.intersects_segment(start, point + direction * 1.7)
-		if entry != null:
-			layers.append({"item": item, "depth": start.distance_squared_to(entry)})
+		var depth := INF
+		# Standalone condition benches have no chassis proxies.
+		var volumes := item.volumes
+		if volumes.is_empty():
+			var volume := RobotVolume.new(item.data.size, item == ramp)
+			volume.place(item.pose)
+			volumes = [volume]
+		for volume in volumes:
+			var entry: Variant = volume.cast(start, point + direction * 1.7)
+			if entry != null:
+				depth = minf(depth, start.distance_squared_to(entry))
+		if depth < INF:
+			layers.append({"item": item, "depth": depth})
 	layers.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.depth < b.depth)
 	for layer in layers:
 		var item: Module = layer.item

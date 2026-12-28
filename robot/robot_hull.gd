@@ -8,6 +8,7 @@ const AXLE_Y := RADIUS - (WheelDrive.EXTENDED - WheelDrive.TRAVEL)
 class Piece:
 	var item: RobotCondition.Module
 	var node: CollisionShape3D
+	var volume: RobotVolume
 	var offset: Transform3D
 	var rotor := false
 
@@ -17,6 +18,7 @@ class Piece:
 			pose = pose.rotated_local(Vector3.UP, item.angle)
 		if not node.transform.is_equal_approx(pose):
 			node.transform = pose
+		volume.place(pose)
 
 
 var pieces: Array[Piece] = []
@@ -84,6 +86,7 @@ func _init(body: Fighter) -> void:
 # Detach each lost subtree in one pass. Multiple proxies on a single
 # module belong to one loose body. Only survivors contribute mass.
 func damage(body: Fighter) -> void:
+	body.running_gear.cancel_step(body)
 	var loose: Dictionary[String, LooseModule] = {}
 	for piece: Piece in pieces.duplicate():
 		var item: RobotCondition.Module = piece.item
@@ -111,6 +114,13 @@ func damage(body: Fighter) -> void:
 		body.add_scrap(scrap)
 
 
+# This is one rigid chassis, not a joint solver. Calibrate moving masses at
+# their parked assembly poses like the workshop, never at the arbitrary
+# instant of a hit. Permanent deformation, unlike a stroke, shifts balance.
+func _mass_pose(item: RobotCondition.Module) -> Transform3D:
+	return item.pose if item.dented else item.data.transform
+
+
 func balance(body: Fighter) -> void:
 	body.axles.clear()
 	for piece in pieces:
@@ -121,18 +131,20 @@ func balance(body: Fighter) -> void:
 	for item: RobotCondition.Module in body.condition.modules.values():
 		if item.intact():
 			mass += item.data.mass
-			center += item.pose.origin * item.data.mass
+			center += _mass_pose(item).origin * item.data.mass
 	if mass <= 0.0:
 		body.freeze = true
+		body.running_gear.calibrate(body)
 		return
 	center /= mass
 	var inertia := Vector3.ZERO
 	for item: RobotCondition.Module in body.condition.modules.values():
 		if item.intact():
-			inertia += RobotAssembly.moment(item.data.mass, item.data.size, item.pose, center)
+			inertia += RobotAssembly.moment(item.data.mass, item.data.size, _mass_pose(item), center)
 	body.mass = mass
 	body.center_of_mass = center
 	body.inertia = inertia.max(Vector3.ONE * 0.01)
+	body.running_gear.calibrate(body)
 
 
 func _box(size: Vector3) -> BoxShape3D:
@@ -158,6 +170,14 @@ func _add(body: Fighter, item: RobotCondition.Module, shape: Shape3D, at := Vect
 		piece.node.set_meta("rotor", true)
 	shape.margin = 0.006
 	piece.node.shape = shape
+	if shape is CylinderShape3D:
+		var diameter: float = shape.radius * 2.0
+		piece.volume = RobotVolume.new(Vector3(diameter, shape.height, diameter), false, true)
+	elif shape is BoxShape3D:
+		piece.volume = RobotVolume.new(shape.size)
+	else:
+		piece.volume = RobotVolume.new(item.data.size, true)
+	item.volumes.append(piece.volume)
 	piece.sync()
 	body.add_child(piece.node)
 	pieces.append(piece)

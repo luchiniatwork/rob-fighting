@@ -7,7 +7,12 @@ const TRAVEL := 0.080
 const GRIP := 2.6
 
 var wheels: Array[RobotCondition.Module] = []
+var top_speed := 0.0
+var turn_rate := 0.0
 var _query := PhysicsRayQueryParameters3D.new()
+var _queued_force := Vector3.ZERO
+var _queued_torque := Vector3.ZERO
+var _queued_frame := -1
 
 
 func _init(condition: RobotCondition) -> void:
@@ -17,16 +22,42 @@ func _init(condition: RobotCondition) -> void:
 			wheels.append(item)
 
 
+# Reuse the workshop calibration, but only for installed cassettes and
+# the surviving mass distribution. The original spec may serve both slots.
+func calibrate(body: Fighter) -> void:
+	var speed := 0.0
+	var thrust := 0.0
+	for wheel in wheels:
+		if wheel.intact():
+			var motor: Dictionary = PartCatalog.PARTS[wheel.data.definition]
+			speed += motor.speed
+			thrust += motor.thrust
+	top_speed = speed / maxi(body.axles.size(), 1)
+	turn_rate = RobotAssembly.turn_limit(thrust, body.center_of_mass, body.inertia.y)
+
+
+# Jolt integrates apply_force after match callbacks. If the geometry changes
+# first, withdraw just this step's strut forces and moments before changing
+# the mass. Do not rewind velocities or cancel collision/weapon impulses.
+func cancel_step(body: Fighter) -> void:
+	if _queued_frame == Engine.get_physics_frames() and Engine.is_in_physics_frame():
+		body.apply_central_force(-_queued_force)
+		body.apply_torque(-_queued_torque)
+		_queued_frame = -1
+
+
 func step(body: Fighter, state: PhysicsDirectBodyState3D) -> bool:
+	_queued_frame = Engine.get_physics_frames()
+	_queued_force = Vector3.ZERO
+	_queued_torque = Vector3.ZERO
 	var frame := state.transform.basis
 	var forward := (-frame.z).slide(Vector3.UP).normalized()
 	var right := forward.cross(Vector3.UP)
 	var command := body.command
-	var spec := body.spec
 	var grounded := false
-	var sprung := body.mass / wheels.size()
-	var yaw := -command.steering * spec.turn_rate
-	var target := command.throttle * spec.top_speed
+	var sprung := body.mass / maxi(body.axles.size(), 1)
+	var yaw := -command.steering * turn_rate
+	var target := command.throttle * top_speed
 	if command.brake:
 		target = 0.0
 		yaw = 0.0
@@ -65,7 +96,8 @@ func step(body: Fighter, state: PhysicsDirectBodyState3D) -> bool:
 		# the reaction by the load and the installed cassette's footprint.
 		var moment: float = support * wheel.data.size.z * 0.5
 		var pitch := frame.z.dot(normal) * 70.0 - state.angular_velocity.dot(right) * 8.0
-		state.apply_torque(right * clampf(sprung * pitch, -moment, moment))
+		var reaction := right * clampf(sprung * pitch, -moment, moment)
+		state.apply_torque(reaction)
 		var motor: Dictionary = PartCatalog.PARTS[wheel.data.definition]
 		var output := body.condition.power * wheel.integrity()
 		var limit := minf(motor.thrust * output, sprung * 24.0)
@@ -83,6 +115,9 @@ func step(body: Fighter, state: PhysicsDirectBodyState3D) -> bool:
 		var lateral := -speed.dot(right) * sprung * 9.0
 		wheel.force_n = (forward * drive + right * lateral).limit_length(GRIP * support)
 		state.apply_force(wheel.force_n, offset)
+		var net := normal * support + wheel.force_n
+		_queued_force += net
+		_queued_torque += reaction + arm.cross(net)
 		var effort := absf(forward.dot(wheel.force_n)) / maxf(1.0, motor.thrust)
 		var request := maxf(absf(command.throttle), absf(command.steering))
 		var speed_ratio := clampf(absf(speed.dot(forward)) / motor.speed, 0.0, 1.0)

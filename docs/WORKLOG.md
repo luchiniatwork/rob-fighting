@@ -153,3 +153,17 @@ machine paths outside the repository. See the [roadmap](../ROADMAP.md) for accep
   was 239.700 s against a 239.693 s workshop estimate.
 - Inspected 1280×720 combat, detached parts and stall feedback using Xvfb, Mesa llvmpipe and dummy audio.
   Inputs were simulated. No native GPU, physical controller or listening test.
+
+### Phase 7 — Independent QA corrections
+
+- QA found seven defects not covered by the original suites. A spinner scored 52 damage above a ramp,
+  and drums and rams fired under empty cells. Weapon sweeps and damage now check occupied volumes;
+  hazards require a live shape overlap and use its contact point.
+- Recompute drive and steering limits from surviving cassettes. Identical surviving Cleats now reach
+  7.249 m/s whether the removed drives were Sprints or Tugs. Cancel queued wheel forces before a mass
+  change without cancelling external impulses. Calibrate moving masses at rest so damage during a stroke
+  cannot leave a permanent balance error. Deformation still changes the center of mass and inertia.
+- Preserve the raised flipper's world pose when it detaches. Park unpowered tools consistently with
+  their stroke state. The lifter lowers under load. Adjusted campaign approach delays, not match rules.
+- All 50 checks in `tests/live_geometry.gd` and all 22 isolated suites passed. The rendered run at
+  1280×720 also verified hazard misses, subsequent hits and blade release on the software renderer.
