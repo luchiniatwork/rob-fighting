@@ -283,6 +283,7 @@ func _run_trial(delta: float) -> void:
 	var body := fighters[0]
 	body.command = trial.command()
 	body.advance_tool(delta)
+	body.commit_tool(fighters[1], delta)
 	machinery.update(0, body)
 	body.remember_motion()
 	trial.observe(body, delta)
@@ -316,8 +317,14 @@ func _physics_process(delta: float) -> void:
 			body.command = _ai.command(body, fighters[0], delta)
 		else:
 			body.command = controls.command(slot)
+	# Set both poses, sample both blades, then apply impulses and power drain.
+	for body in fighters:
 		body.advance_tool(delta)
-		machinery.update(slot, body)
+	for slot in 2:
+		fighters[slot].sample_flip(fighters[1 - slot], delta)
+	for slot in 2:
+		fighters[slot].commit_tool(fighters[1 - slot], delta)
+		machinery.update(slot, fighters[slot])
 	stage.tick(self, delta)
 	# Sample both attacks before a broken module can suppress a simultaneous hit.
 	var contacts := [fighters[0].impacts(fighters[1], delta), fighters[1].impacts(fighters[0], delta)]

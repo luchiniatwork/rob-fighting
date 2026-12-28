@@ -71,11 +71,13 @@ static func quote(division: String, team: Dictionary, staff := "") -> Dictionary
 	if error.is_empty() and blocked:
 		error = L10n.t("Repair parts below %d%% in Service.") % MIN_HP
 	return {"error": error, "serials": serials, "missing": missing, "worn": worn,
-		"parts_cost": parts_cost, "service": service}
+		"parts_cost": parts_cost, "service": service, "hardware_ready": missing.is_empty() and not blocked}
 
 
 static func build(team: Dictionary, serials: Dictionary, brands: Array = []) -> RobotSpec:
 	var spec := RobotAssembly.build(RobotBlueprint.from_dict(team.plan))
+	if not spec:
+		return null
 	if spec.finish.sponsor not in brands:
 		spec.finish.sponsor = ""
 	# Only the disposable match spec is derated. The definition, workshop

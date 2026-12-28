@@ -94,6 +94,9 @@ Click a component, then a cell. Right-click to remove. Use **R** to rotate, **G*
 In the sandbox, **Save** and **Load** use the selected slot. In Career, **Save plan** keeps the design
 without buying parts. **Test arena** runs the current valid draft without changing it.
 
+If an older design shows **Check fit**, open it in the workshop. Move or remove any tool that crosses
+the path of a lifting blade, then save the repaired design. **No cap** does not bypass clearance checks.
+
 On a controller, **LB** focuses the toolbar and **RB** returns to the deck. In Career, use **LB** then
 **Right** for **New build** and **Right** again for **Test arena**. **Y** saves the plan in Career
 or starts a test in the sandbox.

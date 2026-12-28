@@ -10,6 +10,7 @@ var _cells := {}
 var _sockets := {}
 var _resolved := {}
 var _fit_errors := PackedStringArray()
+var _stroke_errors := PackedStringArray()
 var _required := PackedStringArray()
 var _weight := 0
 var _draw := 0
@@ -74,9 +75,14 @@ func _inspect(draft: RobotBlueprint, enforce_cap: bool) -> Dictionary:
 		_required.append(L10n.t("Fit a power pack."))
 	elif _draw > _supply:
 		_fit_errors.append(L10n.t("Power shortfall: %d W. Fit another pack.") % (_draw - _supply))
+	# A v1/v2 layout can have a safe attachment graph yet fail the newer
+	# relative travel test. Only that specific difference permits recovery.
+	var repairable := not _stroke_errors.is_empty() and _fit_errors.is_empty() and _required.is_empty()
+	_fit_errors.append_array(_stroke_errors)
 	var errors := _fit_errors.duplicate()
 	errors.append_array(_required)
-	return {"graph_ok": graph_ok, "errors": errors, "fit_errors": _fit_errors, "records": _resolved.values(),
+	return {"graph_ok": graph_ok, "repairable": repairable, "errors": errors,
+		"fit_errors": _fit_errors, "records": _resolved.values(),
 		"cap_kg": _cap, "mass_kg": _cap * _weight / 1000.0, "cost": _cost,
 		"draw_w": _draw, "supply_w": _supply, "capacity_wh": _wh,
 		"endurance_s": 3600.0 * _wh / _draw if _draw > 0 else 0.0}
@@ -286,6 +292,14 @@ func _check_clearance() -> void:
 			if other.weapon == "lifter":
 				for stroke in [0.25, 0.5, 0.75, 1.0]:
 					occupied = occupied.merge(ToolMotion.lift_pose(other, stroke) * AABB(-other.size * 0.5, other.size))
+			if other.weapon in ["flipper", "lifter"] and (record.weapon in ["saw", "flame"] or record.function == "arm"):
+				if not _crosses_blade(other, record, arm, sweep):
+					continue
+				# The old test used the parked flipper and a coarse lift box.
+				# Preserve its rejection of malformed files when loading drafts.
+				if not sweep.intersects(occupied):
+					_stroke_errors.append(L10n.t("No clearance: %s would strike %s.") % [_label(record.id), _label(other.id)])
+					continue
 			if sweep.intersects(occupied):
 				_fit_errors.append(L10n.t("No clearance: %s would strike %s.") % [_label(record.id), _label(other.id)])
 				break
@@ -302,6 +316,35 @@ func _check_clearance() -> void:
 			if _intersects(travel[record.id], occupied):
 				_fit_errors.append(L10n.t("No clearance: %s would strike %s.") % [_label(record.id), _label(other.id)])
 				break
+
+
+# Travel is independent of trigger grouping. A post saw moves straight
+# down, so its vertical extrusion covers every relative phase. On a fork
+# keep short sections of the arc separate, just as for the jaw links.
+func _crosses_blade(blade: Dictionary, tool: Dictionary, arm: Dictionary, sweep: AABB) -> bool:
+	if not ToolMotion.blade_crosses(blade, sweep):
+		return false
+	if arm.function != "arm":
+		if tool.weapon != "saw":
+			return true
+		# Clip a round disc to the width of the blade before testing its
+		# depth. The corners of the disc's enclosing square are empty.
+		var center := sweep.get_center()
+		var dx := maxf(0, absf(center.x - blade.transform.origin.x) - blade.size.x * 0.5)
+		var radius := sweep.size.x * 0.5
+		var depth := sqrt(maxf(0.0, radius * radius - dx * dx))
+		sweep.position.z = center.z - depth
+		sweep.size.z = depth * 2.0
+		return ToolMotion.blade_crosses(blade, sweep)
+	var relative: Transform3D = arm.transform.affine_inverse() * tool.transform
+	var box := AABB(-tool.size * 0.5, tool.size)
+	var previous: AABB = tool.transform * box
+	for step in range(1, 25):
+		var current := ToolMotion.arm_pose(arm, step / 24.0) * relative * box
+		if ToolMotion.blade_crosses(blade, previous.merge(current).grow(0.0001)):
+			return true
+		previous = current
+	return false
 
 
 func _intersects(a: Array, b: Array) -> bool:

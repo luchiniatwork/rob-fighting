@@ -28,6 +28,8 @@ static func save_slot(slot: int, draft: RobotBlueprint, enforce_cap: bool = true
 		ProjectSettings.globalize_path(path))
 
 
+# Returns an editable draft, not permission to fight. Keep previously legal
+# v1/v2 machines available for repair, without accepting other bad files.
 static func load_slot(slot: int, enforce_cap: bool = true) -> RobotBlueprint:
 	if slot < 1 or slot > SLOT_COUNT:
 		return null
@@ -38,6 +40,9 @@ static func load_slot(slot: int, enforce_cap: bool = true) -> RobotBlueprint:
 	if json.parse(file.get_as_text()) != OK:
 		return null
 	var draft := RobotBlueprint.from_dict(json.data)
-	if draft == null or RobotAssembly.build(draft, enforce_cap) == null:
+	if not draft:
 		return null
-	return draft
+	var report := BlueprintValidator.check(draft, enforce_cap)
+	if report.errors.is_empty() or (json.data.version < RobotBlueprint.VERSION and report.repairable):
+		return draft
+	return null

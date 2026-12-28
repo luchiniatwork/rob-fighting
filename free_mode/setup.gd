@@ -36,7 +36,7 @@ func build(desk: FreeDesk, library: FreeLibrary, start: Callable) -> void:
 		var column := desk.column()
 		var tag := L10n.t("01    /    PLAYER 1") if not side else (L10n.t("02    /    PLAYER 2") if local else "02    /    CPU")
 		desk.label(column, tag, tint, 18)
-		if library.copy(picks[side]) == null:
+		if not library.can_enter(picks[side]):
 			picks[side] = "flipper" if not side else "wedge"
 		var selector := desk.picker(column, library, "Robot%d" % side, picks[side], false, tint,
 			func(id: String): picks[side] = id)
@@ -83,6 +83,8 @@ func build(desk: FreeDesk, library: FreeLibrary, start: Callable) -> void:
 
 
 func fixture(library: FreeLibrary) -> FreeSeries:
+	if not library.can_enter(picks[0]) or not library.can_enter(picks[1]):
+		return null
 	return FreeSeries.new(library.copy(picks[0]), library.copy(picks[1]), local, format + 1)
 
 

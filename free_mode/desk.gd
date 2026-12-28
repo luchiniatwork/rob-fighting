@@ -153,7 +153,7 @@ func picker(parent: Control, library: FreeLibrary, id: String, current: String, 
 		changed.call(key)
 	var selector := option(parent, id, names, ids.find(current), update)
 	for i in ids.size():
-		if not allow_heavy and ids[i] in library.over_cap:
+		if not allow_heavy and not library.can_enter(ids[i]):
 			selector.set_item_disabled(i, true)
 	parent.add_child(view)
 	for line in [stats, tools]:

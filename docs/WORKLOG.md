@@ -284,4 +284,21 @@ machine paths outside the repository. See the [roadmap](../ROADMAP.md) for accep
 - Audio tests now drain the previous mixer block and compare equal sample windows from onset. No
   silence window was trimmed. The 960×540 run measured 0.498–0.500 amplitude at half volume.
 - All 38 isolated suites passed. Rendered desktop, Spanish and audio runs passed 66, 117 and 137
-  checks respectively. The original desktop archives predate these fixes and require rebuilding.
+  checks respectively. The original desktop archives predate these fixes.
+
+### Release QA — Simultaneous strikes and clearance
+
+- In a Kickstand mirror match, drive both robots forward for 37 ticks after 60 idle ticks and fire
+  both flippers together. P1 used to disable its blade before P2 could sample contact. Sample both
+  sweeps before committing either impulse. Either input order now scores two real hits and one First
+  blood draw with no series point. Each single trigger still wins for the correct player.
+- A Twin post at C2 could place a saw or nozzle in the flipper's path. Validate full relative travel,
+  not just the parked shape. Checked neighboring legal positions and repaired a prior-version slot.
+  Blueprint v3 distinguishes new saves from repairable v1/v2 layouts. The career container stays at v3.
+  Resuming a historical interrupted entry still forfeits once without enabling an invalid build.
+- All 40 suites passed in the integrated tree and the clean export snapshot. New coverage includes 78
+  contact checks and 69 clearance checks. Adjusted the campaign driver's approach to Line Punch by
+  seven ticks for the Middleweight title; the 37-bout route still wins all six titles and resumes.
+- Inspected the rendered trade and repair screens. Rebuilt and inspected all three desktop archives
+  with both sets of corrections. The Linux sandbox launch passed; native hardware and OS checks above
+  remain open.

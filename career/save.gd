@@ -254,7 +254,15 @@ static func _valid(data: Dictionary, version: int, classes: Array) -> bool:
 		return true
 	var team: Dictionary = data.teams[data.division]
 	var quote := CareerGarage.quote(data.division, team)
-	if not quote.error.is_empty() or data.pending.get("serials") != quote.serials \
+	# Historical registrations must still forfeit on resume. Accept only
+	# the newly detected stroke conflict, with all old entry checks intact.
+	if not quote.error.is_empty():
+		if team.plan.version >= RobotBlueprint.VERSION or not quote.hardware_ready:
+			return false
+		var inspection := BlueprintValidator.check(RobotBlueprint.from_dict(team.plan))
+		if not inspection.repairable or not CareerTour.equipment_error(inspection.records, data.division).is_empty():
+			return false
+	if data.pending.get("serials") != quote.serials \
 			or data.pending.get("id") != ticket(data.get("slot", 1), data.revision):
 		return false
 	if data.pending.has("event"):

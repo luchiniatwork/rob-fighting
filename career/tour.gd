@@ -88,11 +88,15 @@ static func entry_error(draft: RobotBlueprint, division: String) -> String:
 	var report := BlueprintValidator.check(draft)
 	if not report.errors.is_empty():
 		return report.errors[0]
+	return equipment_error(report.records, division)
+
+
+static func equipment_error(records: Array, division: String) -> String:
 	var groups := {}
 	var counts := {}
 	var drives := Vector2i.ZERO
 	var packs := 0
-	for part in report.records:
+	for part in records:
 		packs += int(part.function == "power")
 		counts[part.definition] = counts.get(part.definition, 0) + 1
 		if part.function == "drive":

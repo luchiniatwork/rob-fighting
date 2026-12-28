@@ -38,6 +38,7 @@ var _on_floor := false
 var _tyres: Array[int] = []
 var _strike := PhysicsShapeQueryParameters3D.new()
 var _spent := false
+var _righting := false
 
 
 func assemble(build: RobotSpec) -> void:
@@ -218,8 +219,10 @@ func flipper_strength() -> float:
 	return condition.power * (condition.ramp.integrity() if condition.ramp else 1.0)
 
 
+# Set both fighters' actuator poses before sampling either rising sweep.
 func advance_tool(delta: float) -> void:
 	_flip = null
+	_righting = false
 	_ram_cooldown = maxf(0.0, _ram_cooldown - delta)
 	var ramp := condition.ramp
 	var previous := ramp.stroke if ramp else 0.0
@@ -227,6 +230,24 @@ func advance_tool(delta: float) -> void:
 	_advance_ramp(ramp, previous, delta)
 	if hull:
 		hull.update_tools()
+
+
+# No launches, recoil, spent shapes or power-loss parking until both
+# flippers have queried the same world. Keep the actual point for damage.
+func commit_tool(rival: Fighter, delta: float) -> void:
+	if _righting:
+		apply_impulse(Vector3.UP * mass * 3.7 * sqrt(flipper_strength()), -global_basis.z * spec.hull_size.z * 0.41)
+	elif _flip and _flip.kind == "flipper":
+		var lever := (_flip.point - rival.global_position).slide(Vector3.UP).limit_length(0.37)
+		var load := minf(mass, rival.mass)
+		var forward := -global_basis.z
+		rival.apply_impulse((Vector3.UP * 5.2 + forward * 2.1) * load * sqrt(flipper_strength()), lever)
+		apply_impulse(-forward * mass * 0.8, global_basis * hinge())
+		_ramp_shape.disabled = true
+		_spent = true
+		if condition.ramp:
+			condition.ramp.hits += 1
+	if hull:
 		condition.consume(delta)
 		if not condition.can_drive():
 			mobile = false
@@ -269,15 +290,21 @@ func _advance_ramp(ramp: RobotCondition.Module, previous: float, delta: float) -
 	if command.held(group) and reloading <= 0.0 and (not overturned or _on_floor):
 		reloading = RELOAD
 		_spent = overturned
-		if _spent:
-			# The lid is on the floor: lever the nose off it instead.
-			apply_impulse(Vector3.UP * mass * 3.7 * sqrt(strength), -global_basis.z * spec.hull_size.z * 0.41)
+		_righting = overturned
 	var elapsed := RELOAD - reloading
 	if ramp:
 		ramp.stroke = clampf(minf(elapsed / SWING, (0.55 - elapsed) / 0.4), 0.0, 1.0)
 		ramp.pose = ToolMotion.lift_pose(ramp.data, ramp.stroke, FLIP_ANGLE)
 		ramp.load = 1.0 if reloading > 0.0 else 0.0
-	if _spent or elapsed - delta * strength >= SWING:
+
+
+func sample_flip(rival: Fighter, delta: float) -> void:
+	if spec.weapon != &"flipper" or _spent or not _ramp_shape or condition.power <= 0.0:
+		return
+	var ramp := condition.ramp
+	var elapsed := RELOAD - reloading
+	var strength := flipper_strength()
+	if elapsed - delta * strength >= SWING:
 		return
 
 	# Only the rising blade can catch a rival. Subdivide this tick's rotation
@@ -292,24 +319,11 @@ func _advance_ramp(ramp: RobotCondition.Module, previous: float, delta: float) -
 			_ramp_shape.transform.rotated_local(Vector3.RIGHT, stroke * FLIP_ANGLE)
 		_strike.transform = global_transform * pose
 		var hit := space.get_rest_info(_strike)
-		if hit.is_empty():
+		if hit.is_empty() or hit.rid != rival.get_rid():
 			continue
-		var rival := instance_from_id(hit.collider_id) as Fighter
-		if not rival:
-			continue
-		var forward := -global_basis.z
-		var point: Vector3 = hit.point
-		var lever := (point - rival.global_position).slide(Vector3.UP).limit_length(0.37)
-		# Keep the spent blade from applying a second physical impulse.
-		_ramp_shape.disabled = true
-		var load := minf(mass, rival.mass)
-		rival.apply_impulse((Vector3.UP * 5.2 + forward * 2.1) * load * sqrt(strength), lever)
-		apply_impulse(-forward * mass * 0.8, global_basis * hinge())
-		_flip = CombatImpact.new("flipper", point, forward, 11.0 * strength)
+		_flip = CombatImpact.new("flipper", hit.point, -global_basis.z, 11.0 * strength)
 		if ramp:
-			ramp.hits += 1
 			_flip.tool_id = ramp.data.id
-		_spent = true
 		break
 
 

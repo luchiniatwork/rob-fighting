@@ -3,7 +3,9 @@ extends RefCounted
 ## A mutable draft, independent of inventory and match state. Roots use the
 ## top-left of their rotated footprint. Payloads inherit the parent orientation.
 
-const VERSION := 2
+# v3 certifies a newly saved sandbox entry passed relative blade clearance.
+# Old layouts use the same fields; never rewrite their files on inspection.
+const VERSION := 3
 const LIVERIES := ["plain", "hazard", "racing"]
 const DECALS := ["arrows", "star", "bolt"]
 const STANDARD := {"paint": "team", "livery": "plain", "decal": "arrows", "sponsor": ""}
@@ -182,7 +184,7 @@ static func from_dict(data: Variant) -> RobotBlueprint:
 	draft.display_name = data.display_name
 	draft.division = data.division
 	draft._next_id = int(data.next_id)
-	if data.version == VERSION:
+	if data.version >= 2:
 		if not data.get("outline") is String or not data.get("tuning") is Dictionary or not data.get("finish") is Dictionary:
 			return null
 		draft.outline = data.outline

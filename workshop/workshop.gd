@@ -200,7 +200,9 @@ func _slots() -> void:
 	for i in BlueprintStore.SLOT_COUNT:
 		var saved := BlueprintStore.load_slot(i + 1, false)
 		var label := saved.display_name if saved else L10n.t("Empty")
-		if saved and RobotAssembly.build(saved) == null:
+		if saved and not RobotAssembly.build(saved, false):
+			label = L10n.t("Check fit") + " · " + label
+		elif saved and not RobotAssembly.build(saved):
 			label = L10n.t("No cap · ") + label
 		ui.slot.set_item_text(i, "%02d  /  %s" % [i + 1, label])
 
@@ -228,7 +230,8 @@ func _load() -> void:
 		_notify(L10n.t("Slot %02d is empty or invalid. Draft unchanged.") % slot, true)
 		return
 	_apply(saved)
-	_notify(L10n.t("Loaded %s. Undo restores the previous draft.") % _draft.display_name)
+	if _report.errors.is_empty():
+		_notify(L10n.t("Loaded %s. Undo restores the previous draft.") % _draft.display_name)
 
 
 func test_current() -> void:

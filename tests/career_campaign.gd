@@ -224,7 +224,9 @@ func _drive_round() -> void:
 			"beetleweight": {"latch": 8, "shear": 12 if refitted else 16},
 			"featherweight": {"hoist": 6},
 			"lightweight": {"hoist": 4, "twin": 16, "chisel": 12, "torch": 4 if refitted else 0},
-			"middleweight": {"morse": 6, "ballast": 12 if refitted else 6},
+			# Let Line Punch commit to its flank before starting the title approach.
+			"middleweight": {"morse": 6, "ballast": 12 if refitted else 6,
+				"punch": 7 if host.club.team().step == 5 else 0},
 			"heavyweight": {"arc": 6, "ballast": 16, "crown": 16, "punch": 12},
 		}
 		await _wait(delay.get(division, {}).get(rival, 0))

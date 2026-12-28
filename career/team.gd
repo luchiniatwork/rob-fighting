@@ -176,7 +176,7 @@ func register(invitation := false) -> int:
 
 
 func settle(id: int, report: Dictionary) -> bool:
-	if not _registered(id):
+	if not _registered(id) or not quote().error.is_empty():
 		return false
 	var event: Dictionary = TourBook.EVENTS.get(state.pending.get("event", ""), {})
 	if not _valid_report(report, event) or not CareerGarage.valid_damage(plan(), report.damage[0]):
