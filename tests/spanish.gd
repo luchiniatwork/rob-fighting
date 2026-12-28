@@ -113,6 +113,15 @@ func _office() -> void:
 	for page: String in ["sponsors", "hangar", "events", "calendar", "loan", "works", "market"]:
 		_click(host.view.buttons["page" + page])
 		await _look(page)
+	for i in WorkshopView.GROUPS.size():
+		var category: String = WorkshopView.GROUPS.keys()[i]
+		_check(host.view.buttons["index%d" % i].text.ends_with(Spanish.TEXT[category]),
+			"translated Supply tab: " + category)
+	_click(host.view.buttons.buycore)
+	await _wait(4)
+	var labels := host.view.find_children("*", "Label", true, false)
+	_check(labels.any(func(label: Label) -> bool: return label.text.begins_with("Compra: Núcleo")),
+		"Spanish purchase notice names the translated part")
 	_click(host.view.buttons.kit)
 	await _wait(4)
 	_click(host.view.buttons.pagehome)

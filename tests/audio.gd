@@ -138,7 +138,14 @@ func _levels() -> void:
 			settings.quiet = false
 			for key in FreeSettings.CHANNELS:
 				settings.mix[key] = percent if key == channel else 0
-			await _wait(6)
+			# A freed scene can still have one queued mixer block. Drain it
+			# before identifying the new channel's onset, including on fast GPUs.
+			meter.clear_buffer()
+			var drain := int(AudioServer.get_mix_rate() * 0.2)
+			var deadline := Time.get_ticks_msec() + 6000
+			while not meter.can_get_buffer(drain) and Time.get_ticks_msec() < deadline:
+				await process_frame
+			_check(meter.can_get_buffer(drain), "drain previous mixer output")
 			meter.clear_buffer()
 			bout = SCENE.instantiate()
 			bout.configure(RobotAssembly.build(RobotBlueprint.starter()), RobotAssembly.build(RobotBlueprint.starter("wedge")), true)
@@ -148,7 +155,7 @@ func _levels() -> void:
 				await _wait(5)
 				meter.clear_buffer()
 				_strike_at(-6)
-			var power := await measure("%s-%d" % [channel, percent], 0.82)
+			var power := await measure("%s-%d" % [channel, percent], 0.82, percent > 0)
 			var total := power.x + power.y
 			if percent == 100:
 				reference = total
@@ -156,7 +163,7 @@ func _levels() -> void:
 				if channel == "effects":
 					meter.clear_buffer()
 					_strike_at(6)
-					var right := await measure("right", 0.82)
+					var right := await measure("right", 0.82, true)
 					_check(power.x > 2.0 * power.y and right.y > 2.0 * right.x, "mirrored hits favor corresponding ear by >3 dB")
 			elif percent == 50:
 				var ratio := sqrt(total / maxf(0.001, reference))
@@ -214,21 +221,29 @@ func _workshop() -> void:
 		_check(await measure("library-%d" % mode, 0.25) == Vector2.ZERO, "no voices left in library")
 
 
-func measure(label: String, seconds: float) -> Vector2:
+func measure(label: String, seconds: float, align_onset := false) -> Vector2:
 	var frames := int(AudioServer.get_mix_rate() * seconds)
+	# Mixer buffers are independent of simulation ticks. Compare equal windows
+	# from the first audible sample. Never trim a silence check.
+	var padding := int(AudioServer.get_mix_rate() * 0.35) if align_onset else 0
 	var end := Time.get_ticks_msec() + 6000
-	while not meter.can_get_buffer(frames) and Time.get_ticks_msec() < end:
+	while not meter.can_get_buffer(frames + padding) and Time.get_ticks_msec() < end:
 		await process_frame
-	_check(meter.can_get_buffer(frames), "received PCM for " + label)
-	if not meter.can_get_buffer(frames):
+	_check(meter.can_get_buffer(frames + padding), "received PCM for " + label)
+	if not meter.can_get_buffer(frames + padding):
 		return Vector2.ZERO
-	var data := meter.get_buffer(frames)
+	var data := meter.get_buffer(frames + padding)
+	var start := 0
+	if align_onset:
+		while start < padding and data[start] == Vector2.ZERO:
+			start += 1
+		_check(start < padding, "onset within capture margin for " + label)
 	var power := Vector2.ZERO
 	var peak := 0.0
 	var pcm := PackedByteArray()
 	pcm.resize(4 * frames)
 	for i in frames:
-		var pair := data[i]
+		var pair := data[start + i]
 		power += pair * pair
 		peak = maxf(peak, maxf(absf(pair.x), absf(pair.y)))
 		pcm.encode_s16(i * 4, roundi(pair.x * 32767))

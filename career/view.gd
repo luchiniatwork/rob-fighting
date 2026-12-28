@@ -103,7 +103,7 @@ func _start(content: VBoxContainer, notice: String) -> void:
 		label(right, L10n.t("Start with $%d. Pick a sponsor, build a machine and drive it to the Wireworks Cup. Win six titles, from Antweight to the Heavyweight world crown.") % CareerTeam.START, MUTED, 18, true)
 		rule(right)
 		label(right, L10n.t("TEAM NAME"), MINT, 15)
-		title = LineEdit.new()
+		title = Bindings.text_field()
 		title.placeholder_text = L10n.t("Your team name")
 		title.max_length = 22
 		title.text = "Iron Union"
@@ -269,7 +269,7 @@ func _market() -> void:
 	_heading(L10n.t("Supply"), L10n.t("%d OWNED   /   %d MISSING FROM PLAN") % [team.stock.size(), invoice.missing.size()])
 	var top := row(body)
 	for i in WorkshopView.GROUPS.size():
-		var caption: String = WorkshopView.GROUPS.keys()[i]
+		var caption := L10n.t(WorkshopView.GROUPS.keys()[i])
 		button(top, ("›   " if index == i else "") + caption, "index", str(i)).size_flags_horizontal = FILL
 	var pair := _two()
 	var rack := card(pair, 1.75, 6)

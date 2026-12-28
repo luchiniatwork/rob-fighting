@@ -7,7 +7,7 @@ signal closed
 const COATS := {"team": "Team colour", "9a52ec": "Iris", "f4c239": "Sunburst",
 	"d63456": "Cherry", "1ebe87": "Jade", "e6edf2": "Pearl", "26354a": "Midnight"}
 var fields: Dictionary[String, OptionButton] = {}
-var custom := LineEdit.new()
+var custom := Bindings.text_field()
 var swatch := ColorRect.new()
 var _engineering := VBoxContainer.new()
 var _paint := VBoxContainer.new()

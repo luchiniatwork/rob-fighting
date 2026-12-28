@@ -107,7 +107,7 @@ func _header(content: VBoxContainer, unrestricted: bool) -> void:
 	header.custom_minimum_size.y = 44
 	back = _button(header, L10n.t("‹  Back"))
 	_label(header, L10n.t("  NO CAP  ") if unrestricted else L10n.t("  WORKSHOP  "), AMBER, 22)
-	title = LineEdit.new()
+	title = Bindings.text_field()
 	title.placeholder_text = L10n.t("Robot name")
 	title.tooltip_text = L10n.t("Name this design (up to 28 characters)")
 	title.max_length = 28

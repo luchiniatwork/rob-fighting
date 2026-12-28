@@ -230,8 +230,16 @@ func _display(focus := "Language") -> void:
 
 
 func _confirm_display(size: Vector2i, full: bool) -> void:
+	# A manual resize or launch flag can differ from the last saved preset.
+	var window := get_window()
+	var previous_mode := window.mode
+	var previous_rect := Rect2i(window.position, window.size)
 	var revert := func():
-		FreeSettings.display(get_window(), settings.resolution, settings.fullscreen)
+		if DisplayServer.get_name() != "headless":
+			window.mode = previous_mode
+			if previous_mode == Window.MODE_WINDOWED:
+				window.size = previous_rect.size
+				window.position = previous_rect.position
 		_display("Apply")
 	_page(L10n.t("Display"), revert)
 	var options := desk.column()
@@ -249,7 +257,7 @@ func _confirm_display(size: Vector2i, full: bool) -> void:
 	desk.add_child(deadline)
 	deadline.timeout.connect(revert)
 	deadline.start(12.0)
-	FreeSettings.display(get_window(), size, full)
+	FreeSettings.display(window, size, full)
 
 
 func _sound_mix() -> void:

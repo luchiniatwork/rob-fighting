@@ -130,18 +130,29 @@ static func decode(raw: Variant) -> Dictionary:
 
 static func activate(map: Dictionary) -> void:
 	active = map.duplicate(true)
-	# Only menu actions use InputMap. Keep reliable emergency keyboard navigation.
+	_menu_events(false)
+
+
+# LineEdit handles ui_cancel before unhandled input. Let the editor own
+# printable keys until editing ends, without losing Esc, Enter or the pad.
+static func text_field() -> LineEdit:
+	var field := LineEdit.new()
+	field.editing_toggled.connect(_menu_events)
+	return field
+
+
+static func _menu_events(editing: bool) -> void:
 	for id: String in ["accept", "cancel"]:
 		var name := "ui_" + id
 		InputMap.action_erase_events(name)
 		var keys := [KEY_ENTER, KEY_KP_ENTER] if id == "accept" else [KEY_ESCAPE]
-		if id == "accept" and active.accept[0] == KEY_ENTER and conflict(active, id, false, KEY_SPACE) == "":
+		if not editing and id == "accept" and active.accept[0] == KEY_ENTER and conflict(active, id, false, KEY_SPACE) == "":
 			keys.append(KEY_SPACE)
 		for code in keys:
 			var safe := InputEventKey.new()
 			safe.keycode = code
 			InputMap.action_add_event(name, safe)
-		if active[id][0] not in keys:
+		if not editing and active[id][0] not in keys:
 			var key := InputEventKey.new()
 			key.physical_keycode = active[id][0]
 			InputMap.action_add_event(name, key)

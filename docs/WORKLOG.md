@@ -272,3 +272,16 @@ machine paths outside the repository. See the [roadmap](../ROADMAP.md) for accep
 - Open: native Windows and macOS launch, fullscreen transitions, real controllers, native GPU timings
   and listening tests. Windows is unsigned. macOS has only an ad-hoc signature, not notarization.
   See [desktop release checks](DESKTOP.md#native-smoke-and-manual-release-gates).
+
+### Release QA — Desktop corrections
+
+- Reproduced a remapped Cancel key truncating `anca` to `an`. Keep keyboard menu shortcuts out of
+  active text fields. Verified team name, robot name and custom paint with Select on N and Cancel on C.
+  Esc and controller navigation remain available. Checked all eight Spanish Supply categories and
+  translated purchase and manufacturing messages.
+- Restore the actual pre-change window mode, size and position instead of the saved preset. A real-time
+  timeout under Xvfb restored 1024×768 after trying 960×540, without writing preferences.
+- Audio tests now drain the previous mixer block and compare equal sample windows from onset. No
+  silence window was trimmed. The 960×540 run measured 0.498–0.500 amplitude at half volume.
+- All 38 isolated suites passed. Rendered desktop, Spanish and audio runs passed 66, 117 and 137
+  checks respectively. The original desktop archives predate these fixes and require rebuilding.

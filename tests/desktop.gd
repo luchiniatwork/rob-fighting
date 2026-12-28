@@ -3,10 +3,12 @@ extends "res://tests/free_flow.gd"
 
 
 func _run() -> void:
-	if FileAccess.file_exists(FreeSettings.PATH) or FileAccess.file_exists(CareerSave.PATH):
-		push_error("Use a fresh data directory")
-		quit(1)
-		return
+	for slot in range(1, CareerSave.SLOTS + 1):
+		var store := CareerSave.new(slot)
+		if FileAccess.file_exists(FreeSettings.PATH) or FileAccess.file_exists(store.path) or FileAccess.file_exists(store.mirror):
+			push_error("Use a fresh data directory")
+			quit(1)
+			return
 	_preferences()
 	menu = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
 	root.add_child(menu)
@@ -56,6 +58,12 @@ func _run() -> void:
 	_tap(KEY_J)
 	_select("Context", 4)
 	await _wait(3)
+	_click(_node("accept_key"))
+	_tap(KEY_N)
+	await _wait(3)
+	_click(_node("cancel_key"))
+	_tap(KEY_C)
+	await _wait(3)
 	_click(_node("accept_pad"))
 	_joy(JOY_BUTTON_START)
 	await _wait(3)
@@ -70,6 +78,7 @@ func _run() -> void:
 	await _wait(3)
 	await _exercise_display()
 	await _play()
+	await _text_entry()
 	menu._controls()
 	await _wait(4)
 	_click(_node("ResetAll"))
@@ -113,6 +122,18 @@ func _exercise_display() -> void:
 	_select("Language", 1)
 	await _screen("es-display")
 	_check(FreeSettings.new().language == "es" and _node("Language").has_focus(), "switch language, keep focus")
+	if capture:
+		root.size = Vector2i(1024, 768)
+		root.position = Vector2i(66, 49)
+		await _wait(5)
+		var before := Rect2i(root.position, root.size)
+		_select("Resolution", 0)
+		_click(_node("Apply"))
+		await _wait(6)
+		_tap(KEY_ESCAPE)
+		await _wait(6)
+		_check(Rect2i(root.position, root.size) == before and FreeSettings.new().resolution == FreeSettings.DEFAULT_SIZE,
+			"cancel restores actual unsaved window geometry without committing it")
 	_select("Resolution", 0)
 	_click(_node("Apply"))
 	await _wait(6)
@@ -142,6 +163,60 @@ func _exercise_display() -> void:
 	await _screen("es-settings")
 	_tap(KEY_ESCAPE)
 	await _screen("es-home")
+
+
+func _type(field: LineEdit, value: String) -> void:
+	field.grab_focus()
+	field.edit()
+	field.select_all()
+	for letter in value:
+		for down in [true, false]:
+			var event := InputEventKey.new()
+			event.unicode = letter.unicode_at(0)
+			event.keycode = letter.to_upper().unicode_at(0) as Key
+			event.physical_keycode = event.keycode
+			event.pressed = down
+			Input.parse_input_event(event)
+			Input.flush_buffered_events()
+		await _wait(1)
+	_check(field.text == value and field.is_editing(), "type %s despite Select N and Cancel C" % value)
+
+
+func _text_entry() -> void:
+	_node("Career").grab_focus()
+	_tap(KEY_N)
+	await _wait(4)
+	var host := menu.get_node("Career") as Career
+	await _type(host.view.title, "anca")
+	_tap(KEY_ESCAPE)
+	_check(host.view.buttons.create.has_focus(), "Esc leaves the team field")
+	_tap(KEY_N)
+	await _wait(4)
+	_check(host.club.state.name == "anca", "registered the entire typed name")
+	_click(host.view.buttons.edit)
+	await _wait(4)
+	var ui := host.practice.workshop.ui
+	await _type(ui.title, "cannon")
+	_click(ui.paint)
+	await _wait(3)
+	await _type(ui.config.custom, "acdcac")
+	_tap(KEY_ENTER)
+	await _wait(3)
+	_click(ui.back)
+	await _wait(5)
+	var plan := host.club.plan()
+	_check(plan.display_name == "cannon" and plan.finish.paint == "acdcac", "full robot name and custom paint persisted")
+	for key in ["pageworks", "fundbench", "fundpatterns", "index1", "makecore"]:
+		_click(host.view.buttons[key])
+		await _wait(4)
+	var labels := host.view.find_children("*", "Label", true, false)
+	_check(labels.any(func(label: Label) -> bool: return label.text.begins_with("Fabricado: Núcleo")),
+		"Spanish manufacturing notice names the translated part")
+	_tap(KEY_C)
+	await _wait(4)
+	_check(host.view.page == "home", "printable Cancel restored outside text fields")
+	_click(host.view.buttons.exit)
+	await _wait(4)
 
 
 func _play() -> void:

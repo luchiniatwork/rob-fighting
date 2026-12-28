@@ -143,7 +143,7 @@ func _action(command: String, argument: String) -> void:
 					note = L10n.t(CareerDevelopment.PROJECTS[argument].name)
 				"make":
 					ok = club.manufacture(argument)
-					note = L10n.t("Made ") + PartCatalog.PARTS[argument].label
+					note = L10n.t("Made ") + L10n.t(PartCatalog.PARTS[argument].label)
 				"upgrade":
 					ok = club.upgrade()
 					note = L10n.t("Installed service seals")
@@ -155,7 +155,7 @@ func _action(command: String, argument: String) -> void:
 			note = L10n.t("Signed %s   /   +$%d") % [CareerDeals.OFFERS[argument].name, cash]
 		"buy":
 			ok = club.buy(argument)
-			note = L10n.t("Purchased %s   /   −$%d") % [PartCatalog.PARTS[argument].label, CareerGarage.price(argument)]
+			note = L10n.t("Purchased %s   /   −$%d") % [L10n.t(PartCatalog.PARTS[argument].label), CareerGarage.price(argument)]
 			focus = command + argument
 		"kit":
 			ok = club.buy_missing()
